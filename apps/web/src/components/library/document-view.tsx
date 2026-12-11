@@ -27,9 +27,10 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { openOriginal, useDocument, useRetryVersion } from "@/hooks/use-documents";
+import { PAGE_WIDTH } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import { DeleteDialog } from "./delete-dialog";
-import { FileIcon } from "./file-icon";
+import { DocIcon } from "./file-icon";
 import { formatBytes, formatDate } from "./format";
 import { ProcessingStatus } from "./processing-status";
 import { StageTracker } from "./stage-tracker";
@@ -65,7 +66,7 @@ export function DocumentView() {
 
   if (id && isPending) {
     return (
-      <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8" aria-busy="true">
+      <div className={cn(PAGE_WIDTH, "space-y-6 py-4 md:py-8")} aria-busy="true">
         <Skeleton className="h-10 w-72" />
         <Skeleton className="h-48 w-full rounded-2xl" />
         <Skeleton className="h-64 w-full rounded-2xl" />
@@ -75,7 +76,7 @@ export function DocumentView() {
   if (error || !doc) {
     const missing = !id || (error && "status" in error && error.status === 404);
     return (
-      <div className="mx-auto w-full max-w-5xl p-4 md:p-8">
+      <div className={cn(PAGE_WIDTH, "py-4 md:py-8")}>
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -108,7 +109,7 @@ export function DocumentView() {
   const brief = doc.brief;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8">
+    <div className={cn(PAGE_WIDTH, "space-y-6 py-4 md:py-8")}>
       {uploads.versionPicker}
       <Link
         href="/app"
@@ -118,7 +119,7 @@ export function DocumentView() {
       </Link>
 
       <div className="flex flex-wrap items-start gap-4">
-        <FileIcon mimeType={latest.mimeType} className="size-12" />
+        <DocIcon doc={doc} className="size-12" />
         <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-semibold tracking-tight text-balance">{doc.title}</h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-muted-foreground">
@@ -127,6 +128,16 @@ export function DocumentView() {
               {doc.current ? `Answers use version ${doc.current.versionNo}` : "Not searchable yet"}
               {doc.current?.pageCount ? ` · ${doc.current.pageCount} pages` : ""}
             </span>
+            {doc.sourceUrl ? (
+              <a
+                href={doc.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="max-w-full truncate underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Saved from {new URL(doc.sourceUrl).hostname.replace(/^www\./, "")}
+              </a>
+            ) : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -213,7 +224,7 @@ export function DocumentView() {
                   <div key={f.label} className="rounded-xl bg-muted/60 p-3.5">
                     <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
                       {f.label}
-                      {f.page ? <span className="font-mono text-xs">p. {f.page}</span> : null}
+                      {f.page ? <span className="font-mono text-sm">p. {f.page}</span> : null}
                     </dt>
                     <dd className="mt-1 font-medium">{f.value}</dd>
                   </div>

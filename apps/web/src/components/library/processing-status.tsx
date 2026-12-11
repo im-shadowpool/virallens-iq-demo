@@ -19,7 +19,7 @@ export function ProcessingStatus({
       <div className={cn("w-full max-w-56", className)} role="status" aria-live="polite">
         <div className="flex items-center justify-between gap-2 text-sm">
           <span className="text-muted-foreground">{STAGE_LABEL[version.status]}</span>
-          <span className="font-mono text-xs text-subtle-foreground">{pct}%</span>
+          <span className="font-mono text-sm text-subtle-foreground">{pct}%</span>
         </div>
         <Progress value={pct} className="mt-1.5 h-1.5" aria-label={`Processing, ${pct}%`} />
       </div>

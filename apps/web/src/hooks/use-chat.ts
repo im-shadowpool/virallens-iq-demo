@@ -76,6 +76,8 @@ export function useAsk() {
     async (opts: {
       conversationId: string | null;
       scope: ConversationScope;
+      /** Start the chat inside this space (new chats only). */
+      spaceId?: string | null;
       question: string;
       onCreated?: (id: string) => void;
     }) => {
@@ -88,7 +90,9 @@ export function useAsk() {
         if (!id) {
           const created = await api<ConversationSummary>("/api/chat/conversations", {
             method: "POST",
-            body: JSON.stringify({ scope: opts.scope }),
+            body: JSON.stringify(
+              opts.spaceId ? { scope: opts.scope, spaceId: opts.spaceId } : { scope: opts.scope },
+            ),
           });
           id = created.id;
           qc.setQueryData<ConversationDetail>(chatKeys.detail(id), { ...created, messages: [] });
@@ -108,6 +112,8 @@ export function useAsk() {
               createdAt: event.message.createdAt,
               citations: [],
               closest: [],
+              followUps: [],
+              steps: null,
             };
             qc.setQueryData<ConversationDetail>(chatKeys.detail(convoId), (old) =>
               old ? { ...old, messages: [...old.messages, userMsg, event.message] } : old,
@@ -125,6 +131,7 @@ export function useAsk() {
             message: "The answer was cut off. Please try again.",
           });
         void qc.invalidateQueries({ queryKey: chatKeys.list });
+        if (opts.spaceId) void qc.invalidateQueries({ queryKey: ["spaces"] });
         // Server saved an error turn too; refresh so history matches.
         if (!finished) void qc.invalidateQueries({ queryKey: chatKeys.detail(convoId) });
       } catch (error) {

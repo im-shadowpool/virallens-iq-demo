@@ -1,6 +1,6 @@
 "use client";
 
-import { BooksIcon, ChatsCircleIcon, type Icon, PlusIcon } from "@phosphor-icons/react";
+import { BooksIcon, ChatsCircleIcon, type Icon, PlusIcon, StackIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
@@ -25,6 +25,7 @@ import { UserMenu } from "./user-menu";
 const NAV: { href: string; label: string; icon: Icon; exact?: boolean }[] = [
   { href: "/app", label: "Library", icon: BooksIcon, exact: true },
   { href: "/app/ask", label: "Ask", icon: ChatsCircleIcon },
+  { href: "/app/spaces", label: "Spaces", icon: StackIcon },
 ];
 
 export function AppSidebar({

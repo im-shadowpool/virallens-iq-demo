@@ -38,12 +38,25 @@ export function useDocument(id: string) {
 export function useUploadDocuments() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ files, onProgress }: { files: File[]; onProgress: (f: number) => void }) => {
+    mutationFn: ({
+      files,
+      onProgress,
+      spaceId,
+    }: {
+      files: File[];
+      onProgress: (f: number) => void;
+      /** Also add the uploaded documents to this space. */
+      spaceId?: string;
+    }) => {
       const form = new FormData();
       for (const f of files) form.append("files", f, f.name);
-      return uploadWithProgress<UploadResult>("/api/documents", form, onProgress);
+      const url = spaceId ? `/api/documents?spaceId=${spaceId}` : "/api/documents";
+      return uploadWithProgress<UploadResult>(url, form, onProgress);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: documentKeys.all }),
+    onSettled: (_d, _e, vars) => {
+      void qc.invalidateQueries({ queryKey: documentKeys.all });
+      if (vars.spaceId) void qc.invalidateQueries({ queryKey: ["spaces"] });
+    },
   });
 }
 

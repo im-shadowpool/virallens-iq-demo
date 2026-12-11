@@ -49,13 +49,13 @@ export function ScopePicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
-          variant="outline"
-          className="max-w-full justify-between gap-2"
-          aria-label="Choose which documents to search"
+          variant="ghost"
+          className="max-w-full justify-between gap-2 rounded-full text-muted-foreground"
+          aria-label={`Search: ${scopeLabel(scope, documents)}. Choose which documents to search`}
         >
           <FilesIcon />
-          <span className="truncate">Search: {scopeLabel(scope, documents)}</span>
-          <CaretUpDownIcon className="text-muted-foreground" />
+          <span className="truncate">{scopeLabel(scope, documents)}</span>
+          <CaretUpDownIcon />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align="start">

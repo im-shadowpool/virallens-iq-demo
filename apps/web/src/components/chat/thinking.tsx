@@ -1,58 +1,148 @@
-import { CheckIcon } from "@phosphor-icons/react";
-import { CHAT_STAGES, type ChatStage } from "@viq/shared";
+"use client";
+
+import { CaretDownIcon, CheckIcon, SparkleIcon } from "@phosphor-icons/react";
+import { CHAT_STAGES, type ChatStage, type MessageSteps } from "@viq/shared";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 
-const LABEL: Record<ChatStage, string> = {
-  understanding: "Understanding the question",
+const LIVE: Record<ChatStage, string> = {
+  understanding: "Understanding your question",
   searching: "Searching your documents",
-  ranking: "Ranking the passages",
-  writing: "Writing a cited answer",
-  checking: "Checking every quote",
+  ranking: "Picking the passages that answer it",
+  writing: "Writing the answer",
+  checking: "Checking every quote word for word",
 };
 
-/** Live progress while an answer is produced. Each step is real work on the server. */
-export function Thinking({ stage }: { stage: ChatStage | null }) {
-  const at = stage ? CHAT_STAGES.indexOf(stage) : -1;
+function StepList({
+  items,
+}: {
+  items: { label: string; detail?: string; state: "done" | "now" | "next" }[];
+}) {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="rounded-2xl border bg-card p-4 animate-in fade-in-0"
-    >
-      <ol className="space-y-2.5">
-        {CHAT_STAGES.map((s, i) => {
-          const done = i < at;
-          const current = i === at || (at === -1 && i === 0);
-          return (
-            <li
-              key={s}
-              className={cn(
-                "flex items-center gap-3 transition-opacity duration-300",
-                !done && !current && "opacity-40",
-              )}
-            >
-              <span
-                className={cn(
-                  "relative grid size-6 place-items-center rounded-full border",
-                  done && "border-primary bg-primary text-primary-foreground",
-                  current && "border-primary",
-                )}
-              >
-                {done ? <CheckIcon weight="bold" className="size-3.5" /> : null}
-                {current ? (
-                  <>
-                    <span className="size-2 rounded-full bg-primary" />
-                    <span className="absolute inset-0 animate-ping rounded-full border border-primary/60 motion-reduce:hidden" />
-                  </>
-                ) : null}
-              </span>
-              <span className={cn(current ? "font-medium" : "text-muted-foreground")}>
-                {LABEL[s]}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+    <ol className="mt-2 ml-2 space-y-2 border-l pl-4">
+      {items.map((s) => (
+        <li
+          key={s.label}
+          className={cn("flex items-start gap-2.5", s.state === "next" && "opacity-45")}
+        >
+          <span
+            className={cn(
+              "mt-1 grid size-4 shrink-0 place-items-center rounded-full",
+              s.state === "done"
+                ? "bg-primary text-primary-foreground"
+                : "border border-primary/60",
+            )}
+          >
+            {s.state === "done" ? <CheckIcon weight="bold" className="size-2.5" /> : null}
+            {s.state === "now" ? <span className="size-1.5 rounded-full bg-primary" /> : null}
+          </span>
+          <span className="min-w-0">
+            <span className={s.state === "now" ? "text-shimmer" : undefined}>{s.label}</span>
+            {s.detail ? (
+              <span className="block text-sm text-muted-foreground">{s.detail}</span>
+            ) : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * Live progress while an answer is produced: one line whose text slides in from the left at
+ * each stage (each stage is real work on the server). Click to see every step.
+ */
+export function LiveSteps({ stage }: { stage: ChatStage | null }) {
+  const [open, setOpen] = useState(false);
+  const at = stage ? CHAT_STAGES.indexOf(stage) : 0;
+  const current = CHAT_STAGES[at] ?? "understanding";
+  return (
+    <div role="status" aria-live="polite">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="group flex max-w-full items-center gap-2 rounded-lg py-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <SparkleIcon
+          weight="fill"
+          className="size-4 shrink-0 animate-pulse text-primary motion-reduce:animate-none"
+        />
+        <span key={current} className="text-shimmer step-enter truncate">
+          {LIVE[current]}
+        </span>
+        <CaretDownIcon
+          className={cn(
+            "size-3.5 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+      {open ? (
+        <StepList
+          items={CHAT_STAGES.map((s, i) => ({
+            label: LIVE[s],
+            state: i < at ? "done" : i === at ? "now" : "next",
+          }))}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The same line after the answer arrived: a one-line summary that opens into what was done. */
+export function DoneSteps({
+  steps,
+  outcome,
+}: {
+  steps: MessageSteps;
+  outcome: "answered" | "abstained";
+}) {
+  const [open, setOpen] = useState(false);
+  const answered = outcome === "answered";
+  const summary = answered
+    ? `Checked ${steps.verified} of ${plural(steps.quotes, "quote")} · ${seconds(steps.ms)}`
+    : `Searched ${plural(steps.searched, "passage")} · ${seconds(steps.ms)}`;
+  const items = [
+    {
+      label: "Understood your question",
+      detail: steps.rewritten ? "Rewrote the follow-up so it stands on its own" : undefined,
+    },
+    { label: "Searched your documents", detail: `Found ${plural(steps.searched, "passage")}` },
+    {
+      label: "Picked the passages that answer it",
+      detail:
+        steps.relevant > 0
+          ? `${steps.relevant} relevant enough to use`
+          : "None answered the question, so no answer was written",
+    },
+    ...(answered || steps.quotes > 0
+      ? [
+          { label: "Wrote the answer from those passages only" },
+          {
+            label: "Checked every quote word for word",
+            detail: `${steps.verified} of ${plural(steps.quotes, "quote")} found in the source`,
+          },
+        ]
+      : []),
+  ].map((i) => ({ ...i, state: "done" as const }));
+
+  return (
+    <div className="mb-2">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex items-center gap-1.5 rounded-lg py-1 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <CheckIcon weight="bold" className="size-3.5 text-success" />
+        {summary}
+        <CaretDownIcon className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? <StepList items={items} /> : null}
     </div>
   );
 }

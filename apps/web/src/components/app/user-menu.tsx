@@ -49,7 +49,7 @@ export function UserMenu({ user }: { user: User }) {
               </Avatar>
               <span className="grid flex-1 text-left leading-tight">
                 <span className="truncate font-medium">{user.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+                <span className="truncate text-sm text-muted-foreground">{user.email}</span>
               </span>
               <CaretUpDownIcon className="ml-auto" />
             </SidebarMenuButton>

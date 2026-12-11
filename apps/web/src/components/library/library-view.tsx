@@ -3,6 +3,7 @@
 import {
   ArrowClockwiseIcon,
   CloudArrowUpIcon,
+  GlobeIcon,
   MagnifyingGlassIcon,
   UploadSimpleIcon,
   WarningCircleIcon,
@@ -10,6 +11,7 @@ import {
 import { UPLOAD_LIMITS } from "@viq/shared";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { AddLinkDialog } from "@/components/spaces/add-link-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,9 +25,11 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDocuments } from "@/hooks/use-documents";
+import { PAGE_WIDTH } from "@/lib/layout";
+import { cn } from "@/lib/utils";
 import { DocumentActions } from "./document-actions";
 import { DropOverlay } from "./drop-overlay";
-import { FileIcon } from "./file-icon";
+import { DocIcon } from "./file-icon";
 import { formatBytes, timeAgo } from "./format";
 import { ProcessingStatus } from "./processing-status";
 import { UploadProgress } from "./upload-progress";
@@ -59,6 +63,7 @@ export function LibraryView() {
   const uploads = useUploads();
   const picker = useFilePicker(uploads.uploadFiles);
   const [query, setQuery] = useState("");
+  const [linking, setLinking] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -69,7 +74,7 @@ export function LibraryView() {
   }, [data, query]);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-8">
+    <div className={cn(PAGE_WIDTH, "space-y-6 py-4 md:py-8")}>
       {picker.input}
       {uploads.versionPicker}
       <DropOverlay show={picker.dragging} />
@@ -96,6 +101,9 @@ export function LibraryView() {
               />
             </InputGroup>
           ) : null}
+          <Button variant="outline" onClick={() => setLinking(true)}>
+            <GlobeIcon /> Add link
+          </Button>
           <Button onClick={picker.open} disabled={uploads.busy}>
             <UploadSimpleIcon /> Upload
           </Button>
@@ -103,6 +111,7 @@ export function LibraryView() {
       </div>
 
       <UploadProgress state={uploads.state} />
+      <AddLinkDialog open={linking} onOpenChange={setLinking} />
 
       {isPending ? (
         <RowsSkeleton />
@@ -156,7 +165,7 @@ export function LibraryView() {
                 key={doc.id}
                 className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 transition-colors hover:bg-muted/40 sm:flex-nowrap"
               >
-                <FileIcon mimeType={v.mimeType} />
+                <DocIcon doc={doc} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <Link

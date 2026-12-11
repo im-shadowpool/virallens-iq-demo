@@ -190,3 +190,63 @@
     }
   }
 }
+
+/*
+ * Shimmer for the live steps line: a light band moves left to right across the text so the
+ * user can see work is happening. Turned off (plain text) when reduced motion is requested.
+ */
+@keyframes text-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+@utility text-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted-foreground) 0%,
+    var(--muted-foreground) 40%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 60%,
+    var(--muted-foreground) 100%
+  );
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: text-shimmer 1.8s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background: none;
+    color: var(--muted-foreground);
+  }
+}
+
+/*
+ * Each new step label wipes in from left to right. Uses `left` and clip-path rather than
+ * transform or opacity: Chrome stops painting text-clipped backgrounds (the shimmer) inside
+ * a transformed or fading layer.
+ */
+@keyframes step-enter {
+  from {
+    left: -0.75rem;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    left: 0;
+    clip-path: inset(0 0 0 0);
+  }
+}
+@utility step-enter {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  animation:
+    step-enter 0.6s cubic-bezier(0.22, 1, 0.36, 1) both,
+    text-shimmer 1.8s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

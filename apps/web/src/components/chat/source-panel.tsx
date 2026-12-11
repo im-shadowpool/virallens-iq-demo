@@ -116,7 +116,7 @@ export function SourcePanel({
     <div className="flex h-full flex-col">
       <div className="flex items-start gap-3 border-b p-4">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          <p className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
             {citation ? `Source ${citation.marker}` : "Closest passage"}
           </p>
           <h3 className="mt-1 truncate text-lg font-semibold">{title}</h3>

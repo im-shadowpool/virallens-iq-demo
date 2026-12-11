@@ -54,7 +54,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-5" />
           <h1 className="font-medium">
             {TITLES[pathname] ??
-              (pathname.startsWith("/app/documents") ? "Document" : "ViralLens IQ")}
+              (pathname.startsWith("/app/documents")
+                ? "Document"
+                : pathname.startsWith("/app/spaces")
+                  ? "Spaces"
+                  : "ViralLens IQ")}
           </h1>
         </header>
         {error ? <ConnectionError onRetry={() => refetch()} /> : null}

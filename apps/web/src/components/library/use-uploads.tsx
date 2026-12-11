@@ -8,7 +8,7 @@ import type { UploadState } from "./upload-progress";
 import { ACCEPT_ATTR, precheck } from "./use-file-picker";
 
 /** Shared upload logic for new documents and new versions, with toasts for every outcome. */
-export function useUploads() {
+export function useUploads(spaceId?: string) {
   const [state, setState] = useState<UploadState | null>(null);
   const upload = useUploadDocuments();
   const uploadVersion = useUploadVersion();
@@ -23,7 +23,7 @@ export function useUploads() {
       const label = ok.length === 1 ? `Uploading ${ok[0]?.name}` : `Uploading ${ok.length} files`;
       setState({ label, progress: 0 });
       upload.mutate(
-        { files: ok, onProgress: (progress) => setState({ label, progress }) },
+        { files: ok, spaceId, onProgress: (progress) => setState({ label, progress }) },
         {
           onSuccess: (res) => {
             for (const r of res.rejected) toast.error(`${r.filename}: ${r.reason}`);
@@ -40,7 +40,7 @@ export function useUploads() {
         },
       );
     },
-    [upload],
+    [upload, spaceId],
   );
 
   const chooseVersionFor = useCallback((doc: Pick<DocumentSummary, "id" | "title">) => {
