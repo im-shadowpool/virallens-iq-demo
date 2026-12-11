@@ -32,7 +32,12 @@ async function parse(bytes: Uint8Array, mimeType: string): Promise<ParsedDocumen
  * Idempotent: re-running a version replaces its chunks. Each stage is its own short transaction,
  * so no database transaction stays open during slow work.
  */
-export async function processVersion(userId: string, versionId: string): Promise<void> {
+export async function processVersion(
+  userId: string,
+  versionId: string,
+  /** Where the file bytes come from; the eval harness reads local files instead of R2. */
+  loadBytes: (storageKey: string) => Promise<Uint8Array> = getObjectBytes,
+): Promise<void> {
   const started = Date.now();
   const v = await withUser(userId, async (tx) => {
     const [row] = await tx
@@ -51,7 +56,7 @@ export async function processVersion(userId: string, versionId: string): Promise
 
   try {
     await setStatus(userId, versionId, "parsing", 10);
-    const bytes = await getObjectBytes(v.storageKey);
+    const bytes = await loadBytes(v.storageKey);
     const parsed = await parse(bytes, v.mimeType);
     const textLength = parsed.blocks.reduce(
       (n, b) => n + (b.kind === "table" ? b.rows.flat().join("").length : b.text.length),
@@ -101,7 +106,7 @@ export async function processVersion(userId: string, versionId: string): Promise
       brief = await generateBrief(v.title, drafts);
     } catch (error) {
       // A brief is helpful, not essential: the document is still searchable without one.
-      logger.warn({ versionId, err: { name: (error as Error).name } }, "brief generation failed");
+      logger.warn({ versionId, err: error }, "brief generation failed");
     }
 
     await promote(userId, v.documentId, versionId, v.versionNo, parsed.pageCount, brief);
@@ -114,10 +119,7 @@ export async function processVersion(userId: string, versionId: string): Promise
       error instanceof IngestError
         ? error.message
         : "Something went wrong while reading this file.";
-    logger.error(
-      { versionId, err: { name: (error as Error).name, message: (error as Error).message } },
-      "document processing failed",
-    );
+    logger.error({ versionId, err: error }, "document processing failed");
     await withUser(userId, (tx) =>
       tx
         .update(documentVersion)

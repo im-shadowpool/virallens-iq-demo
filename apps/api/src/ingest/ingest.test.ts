@@ -1,7 +1,9 @@
+import JSZip from "jszip";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { chunkBlocks, embeddingText, MAX_TOKENS } from "./chunk";
 import { detectFileType } from "./detect";
+import { parseDocx } from "./parse-docx";
 import { parsePdf } from "./parse-pdf";
 import { parseText } from "./parse-text";
 import type { Block } from "./types";
@@ -155,5 +157,54 @@ describe("parsePdf", () => {
 
   it("refuses PDFs over the page limit with a clear message", async () => {
     await expect(parsePdf(await samplePdf(), 2)).rejects.toThrow("The limit is 2");
+  });
+});
+
+describe("parseDocx", () => {
+  const w = (body: string) =>
+    `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`;
+  const p = (text: string, style?: string) =>
+    `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ""}<w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const row = (cells: string[]) =>
+    `<w:tr>${cells.map((c) => `<w:tc>${p(c)}</w:tc>`).join("")}</w:tr>`;
+
+  async function docx(documentXml: string) {
+    const zip = new JSZip();
+    zip.file(
+      "[Content_Types].xml",
+      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    );
+    zip.file(
+      "_rels/.rels",
+      '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    );
+    zip.file("word/document.xml", documentXml);
+    return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  }
+
+  it("keeps headings, paragraphs and tables from a real Word file", async () => {
+    const bytes = await docx(
+      w(
+        p("Refund Policy", "Heading1") +
+          p("Refunds are issued within 10 business days.") +
+          `<w:tbl>${row(["Plan", "Window"])}${row(["Monthly", "14 days"])}${row(["Annual", "30 days"])}</w:tbl>`,
+      ),
+    );
+    expect(detectFileType("refund.docx", bytes)).toContain("wordprocessingml");
+    const chunks = chunkBlocks((await parseDocx(bytes)).blocks);
+    expect(chunks[0]).toMatchObject({ kind: "text", heading: "Refund Policy" });
+    const table = chunks.find((c) => c.kind === "table");
+    expect(table?.content).toContain("| Annual | 30 days |");
+    expect(table?.heading).toBe("Refund Policy");
+  });
+
+  it("refuses a zip that declares a huge uncompressed size, before unpacking it", async () => {
+    const bytes = await docx(w(p("tiny")));
+    // Rewrite the declared size of every central-directory entry to ~4 GB.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let i = 0; i < bytes.length - 4; i++) {
+      if (view.getUint32(i, true) === 0x02014b50) view.setUint32(i + 24, 0xfffffff0, true);
+    }
+    await expect(parseDocx(bytes)).rejects.toThrow(/expands to more than/);
   });
 });

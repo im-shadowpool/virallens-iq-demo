@@ -11,10 +11,7 @@ const server = createApp().listen(port, () => {
   if (configured.database && configured.storage) {
     warmEmbeddings();
     recoverPendingJobs().catch((error: unknown) =>
-      logger.error(
-        { err: { name: (error as Error).name } },
-        "could not re-queue unfinished documents",
-      ),
+      logger.error({ err: error }, "could not re-queue unfinished documents"),
     );
   }
 });

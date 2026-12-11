@@ -1,14 +1,26 @@
 import mammoth from "mammoth";
 import { type HTMLElement, parse } from "node-html-parser";
 import { type Block, IngestError, type ParsedDocument } from "./types";
+import { DOCX_MAX_ENTRIES, DOCX_MAX_UNCOMPRESSED, zipUncompressedSize } from "./zip-guard";
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /** Word files carry real structure (headings, tables), so we read it rather than guess. */
 export async function parseDocx(bytes: Uint8Array): Promise<ParsedDocument> {
+  const zip = zipUncompressedSize(bytes);
+  if (!zip) throw new IngestError("This Word file couldn't be opened. It may be damaged.");
+  if (zip.total > DOCX_MAX_UNCOMPRESSED || zip.entries > DOCX_MAX_ENTRIES) {
+    throw new IngestError(
+      "This Word file expands to more than we can safely read. Try saving it as PDF.",
+    );
+  }
   let html: string;
   try {
-    ({ value: html } = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) }));
+    ({ value: html } = await mammoth.convertToHtml(
+      { buffer: Buffer.from(bytes) },
+      // Images are never read: we only index text, and decoding them costs memory.
+      { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) },
+    ));
   } catch {
     throw new IngestError("This Word file couldn't be opened. It may be damaged.");
   }

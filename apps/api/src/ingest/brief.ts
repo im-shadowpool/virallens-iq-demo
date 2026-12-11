@@ -1,6 +1,7 @@
 import { type DocumentBrief, documentBriefSchema } from "@viq/shared";
 import { zodTextFormat } from "openai/helpers/zod";
 import { env } from "../lib/env";
+import { fence } from "../rag/llm";
 import { assertWithinBudget, openai, recordUsage } from "../services/ai/openai";
 import type { ChunkDraft } from "./chunk";
 
@@ -35,7 +36,7 @@ export async function generateBrief(title: string, chunks: ChunkDraft[]): Promis
   const res = await openai().responses.parse({
     model,
     instructions: INSTRUCTIONS,
-    input: `Title: ${title}\n\n<document>\n${excerpt}\n</document>`,
+    input: `Title: ${title}\n\n${fence("document", {}, excerpt)}`,
     text: { format: zodTextFormat(documentBriefSchema, "document_brief") },
     reasoning: { effort: "low" },
     max_output_tokens: 4000,

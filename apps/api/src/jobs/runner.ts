@@ -34,10 +34,7 @@ async function drain() {
       try {
         await processVersion(job.userId, job.versionId);
       } catch (error) {
-        logger.error(
-          { versionId: job.versionId, err: { name: (error as Error).name } },
-          "job crashed",
-        );
+        logger.error({ versionId: job.versionId, err: error }, "job crashed");
       } finally {
         queued.delete(job.versionId);
       }

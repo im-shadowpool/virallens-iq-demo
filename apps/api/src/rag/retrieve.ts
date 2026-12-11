@@ -45,6 +45,10 @@ export async function hybridSearch(
         sql`, `,
       )})`
     : sql``;
+  // Plain words only, OR-ed: "what is the late fee" matches passages with "late" or "fee".
+  // Building the query from letters and digits keeps tsquery syntax out of user input.
+  const words = [...new Set(opts.query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 40);
+  const orQuery = words.length ? words.join(" | ") : "zzzznomatch";
   const includeOpenings = opts.documentIds !== null && opts.documentIds.length <= 3;
 
   // Without this, HNSW + filters can return fewer rows than asked for.
@@ -52,8 +56,7 @@ export async function hybridSearch(
 
   const result = await tx.execute(sql`
     with q as (
-      select to_tsquery('simple', coalesce(string_agg(quote_literal(lexeme), ' | '), '')) as tq
-      from unnest(to_tsvector('english', ${opts.query}))
+      select to_tsquery('english', ${orQuery}) as tq
     ),
     eligible as (
       select c.id, c.embedding, c.tsv, c.ordinal
