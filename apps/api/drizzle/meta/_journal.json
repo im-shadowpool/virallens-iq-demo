@@ -36,6 +36,13 @@
       "when": 1796997101790,
       "tag": "0004_app_role",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796999712569,
+      "tag": "0005_citation_verified",
+      "breakpoints": true
     }
   ]
 }

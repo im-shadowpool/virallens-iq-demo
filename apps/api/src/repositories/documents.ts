@@ -1,6 +1,6 @@
 import type { DocumentDetail, DocumentSummary, VersionSummary } from "@viq/shared";
 import { and, asc, count, desc, eq, inArray, max } from "drizzle-orm";
-import { citation, document, documentVersion } from "../db/schema";
+import { citation, document, documentVersion, message } from "../db/schema";
 import type { Tx } from "../db/with-user";
 
 type VersionRow = typeof documentVersion.$inferSelect;
@@ -198,10 +198,31 @@ export async function storageKeysFor(tx: Tx, userId: string, documentId: string)
  * stays so the answer still shows "source deleted"), then the document row goes and takes its
  * versions and chunks with it (ON DELETE CASCADE).
  */
+export const DELETED_ANSWER_TEXT =
+  "This answer quoted a document that has since been deleted, so its text was removed.";
+
 export async function deleteDocumentRows(tx: Tx, userId: string, documentId: string) {
+  // Answers built from this document repeat its facts, so their text goes too.
+  const citing = tx
+    .select({ id: citation.messageId })
+    .from(citation)
+    .where(and(eq(citation.documentId, documentId), eq(citation.userId, userId)));
+  await tx
+    .update(message)
+    .set({ content: DELETED_ANSWER_TEXT })
+    .where(and(eq(message.userId, userId), inArray(message.id, citing)));
+  // Unlink citations ourselves: left to the cascades, Postgres updates document_id while
+  // version_id still points at a version deleted in the same statement, and the FK check fails.
   await tx
     .update(citation)
-    .set({ quote: null, page: null })
+    .set({
+      quote: null,
+      page: null,
+      pageEnd: null,
+      documentId: null,
+      versionId: null,
+      chunkId: null,
+    })
     .where(and(eq(citation.documentId, documentId), eq(citation.userId, userId)));
   const deleted = await tx
     .delete(document)

@@ -36,6 +36,7 @@ function RowsSkeleton() {
   return (
     <div
       className="divide-y rounded-2xl border bg-card"
+      role="status"
       aria-busy="true"
       aria-label="Loading documents"
     >
@@ -177,7 +178,7 @@ export function LibraryView() {
                       : ""}
                   </p>
                   {v.status === "failed" && v.error ? (
-                    <p className="mt-1 text-sm text-destructive">{v.error}</p>
+                    <p className="mt-1 text-destructive">{v.error}</p>
                   ) : null}
                 </div>
                 <ProcessingStatus version={v} className="order-last w-full sm:order-none sm:w-56" />

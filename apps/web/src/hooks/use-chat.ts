@@ -1,0 +1,145 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  ChatStage,
+  ConversationDetail,
+  ConversationScope,
+  ConversationSummary,
+  MessageView,
+  SourcePassage,
+} from "@viq/shared";
+import { useCallback, useRef, useState } from "react";
+import { ApiError, api } from "@/lib/api";
+import { streamQuestion } from "@/lib/chat-stream";
+
+export const chatKeys = {
+  list: ["conversations"] as const,
+  detail: (id: string) => ["conversations", id] as const,
+  source: (chunkId: string) => ["source", chunkId] as const,
+};
+
+export function useConversations() {
+  return useQuery({
+    queryKey: chatKeys.list,
+    queryFn: () =>
+      api<{ conversations: ConversationSummary[] }>("/api/chat/conversations").then(
+        (r) => r.conversations,
+      ),
+  });
+}
+
+export function useConversation(id: string | null) {
+  return useQuery({
+    queryKey: chatKeys.detail(id ?? "none"),
+    queryFn: () => api<ConversationDetail>(`/api/chat/conversations/${id}`),
+    enabled: Boolean(id),
+  });
+}
+
+export function useSource(chunkId: string | null) {
+  return useQuery({
+    queryKey: chatKeys.source(chunkId ?? "none"),
+    queryFn: () => api<SourcePassage>(`/api/chat/sources/${chunkId}`),
+    enabled: Boolean(chunkId),
+    staleTime: 60_000,
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
+  });
+}
+
+export function useDeleteConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/api/chat/conversations/${id}`, { method: "DELETE" }),
+    onSuccess: (_d, id) => {
+      qc.setQueryData<ConversationSummary[]>(chatKeys.list, (old) =>
+        old?.filter((c) => c.id !== id),
+      );
+      qc.removeQueries({ queryKey: chatKeys.detail(id) });
+    },
+  });
+}
+
+export type Pending = { question: string; stage: ChatStage | null };
+
+/**
+ * Sends a question (creating the conversation first if needed), tracks the live stage,
+ * and writes the finished turn into the query cache.
+ */
+export function useAsk() {
+  const qc = useQueryClient();
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [failure, setFailure] = useState<{ question: string; message: string } | null>(null);
+  const busy = useRef(false);
+
+  const ask = useCallback(
+    async (opts: {
+      conversationId: string | null;
+      scope: ConversationScope;
+      question: string;
+      onCreated?: (id: string) => void;
+    }) => {
+      if (busy.current) return;
+      busy.current = true;
+      setFailure(null);
+      setPending({ question: opts.question, stage: null });
+      try {
+        let id = opts.conversationId;
+        if (!id) {
+          const created = await api<ConversationSummary>("/api/chat/conversations", {
+            method: "POST",
+            body: JSON.stringify({ scope: opts.scope }),
+          });
+          id = created.id;
+          qc.setQueryData<ConversationDetail>(chatKeys.detail(id), { ...created, messages: [] });
+          opts.onCreated?.(id);
+        }
+        const convoId = id;
+        let finished = false;
+        await streamQuestion(convoId, opts.question, (event) => {
+          if (event.type === "status") setPending({ question: opts.question, stage: event.stage });
+          if (event.type === "done") {
+            finished = true;
+            const userMsg: MessageView = {
+              id: event.userMessageId,
+              role: "user",
+              content: opts.question,
+              outcome: null,
+              createdAt: event.message.createdAt,
+              citations: [],
+              closest: [],
+            };
+            qc.setQueryData<ConversationDetail>(chatKeys.detail(convoId), (old) =>
+              old ? { ...old, messages: [...old.messages, userMsg, event.message] } : old,
+            );
+          }
+          if (event.type === "error") {
+            // The server saved this turn as an error message; show it from history.
+            finished = true;
+            void qc.invalidateQueries({ queryKey: chatKeys.detail(convoId) });
+          }
+        });
+        if (!finished)
+          setFailure({
+            question: opts.question,
+            message: "The answer was cut off. Please try again.",
+          });
+        void qc.invalidateQueries({ queryKey: chatKeys.list });
+        // Server saved an error turn too; refresh so history matches.
+        if (!finished) void qc.invalidateQueries({ queryKey: chatKeys.detail(convoId) });
+      } catch (error) {
+        setFailure({
+          question: opts.question,
+          message:
+            error instanceof Error ? error.message : "Something went wrong. Please try again.",
+        });
+      } finally {
+        busy.current = false;
+        setPending(null);
+      }
+    },
+    [qc],
+  );
+
+  return { ask, pending, failure, clearFailure: () => setFailure(null) };
+}

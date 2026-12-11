@@ -7,6 +7,7 @@ import { getAuth } from "./auth/auth";
 import { configured, env } from "./lib/env";
 import { errorHandler, HttpError, notFoundHandler } from "./lib/errors";
 import { logger } from "./lib/logger";
+import { chatRouter } from "./routes/chat";
 import { documentsRouter } from "./routes/documents";
 import { healthRouter } from "./routes/health";
 
@@ -55,6 +56,7 @@ export function createApp() {
 
   app.use(healthRouter);
   app.use("/api/documents", documentsRouter);
+  app.use("/api/chat", chatRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

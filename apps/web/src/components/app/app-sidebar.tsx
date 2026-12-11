@@ -1,15 +1,17 @@
 "use client";
 
-import { BooksIcon, ChatsCircleIcon, type Icon } from "@phosphor-icons/react";
+import { BooksIcon, ChatsCircleIcon, type Icon, PlusIcon } from "@phosphor-icons/react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupAction,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -17,6 +19,7 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useConversations } from "@/hooks/use-chat";
 import { UserMenu } from "./user-menu";
 
 const NAV: { href: string; label: string; icon: Icon; exact?: boolean }[] = [
@@ -30,6 +33,9 @@ export function AppSidebar({
   user: { name: string; email: string; image?: string | null } | undefined;
 }) {
   const pathname = usePathname();
+  const search = useSearchParams();
+  const activeChat = pathname === "/app/ask" ? search.get("c") : null;
+  const chats = useConversations();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="h-14 justify-center px-3">
@@ -62,6 +68,39 @@ export function AppSidebar({
                   </SidebarMenuItem>
                 );
               })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+          <SidebarGroupLabel>Recent chats</SidebarGroupLabel>
+          <SidebarGroupAction asChild title="New chat">
+            <Link href="/app/ask" aria-label="New chat">
+              <PlusIcon />
+            </Link>
+          </SidebarGroupAction>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {chats.isPending ? (
+                ["w-4/5", "w-3/5", "w-2/3"].map((w) => (
+                  <SidebarMenuItem key={w} className="flex h-8 items-center px-2">
+                    <Skeleton className={`h-4 ${w}`} />
+                  </SidebarMenuItem>
+                ))
+              ) : chats.data?.length ? (
+                chats.data.slice(0, 30).map((c) => (
+                  <SidebarMenuItem key={c.id}>
+                    <SidebarMenuButton asChild isActive={activeChat === c.id}>
+                      <Link href={`/app/ask?c=${c.id}`}>
+                        <span>{c.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))
+              ) : (
+                <p className="px-2 py-1.5 text-sm text-sidebar-foreground/60">
+                  {chats.error ? "Chats didn't load." : "No chats yet."}
+                </p>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

@@ -35,7 +35,7 @@ export function DeleteDialog({
           <AlertDialogDescription className="text-base">
             This permanently erases the file
             {doc.versionCount > 1 ? ` and all ${doc.versionCount} versions` : ""}, its text and
-            search index, and the quoted passages in your past answers. This can't be undone.
+            search index, and any chat answers that quoted it. This can't be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

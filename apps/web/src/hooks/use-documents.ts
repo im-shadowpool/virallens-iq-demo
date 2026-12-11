@@ -102,7 +102,7 @@ export function useRetryVersion() {
   });
 }
 
-export async function openOriginal(documentId: string, versionId: string) {
+export async function openOriginal(documentId: string, versionId: string, page?: number | null) {
   // Open the tab synchronously (popup blockers), then point it at the signed URL.
   const tab = window.open("about:blank", "_blank");
   try {
@@ -111,7 +111,7 @@ export async function openOriginal(documentId: string, versionId: string) {
     );
     if (tab) {
       tab.opener = null;
-      tab.location.href = url;
+      tab.location.href = page ? `${url}#page=${page}` : url;
     }
   } catch (error) {
     tab?.close();

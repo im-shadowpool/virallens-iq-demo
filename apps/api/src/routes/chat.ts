@@ -1,0 +1,112 @@
+import { askSchema, type ChatEvent, createConversationSchema, ERROR_CODES } from "@viq/shared";
+import { Router } from "express";
+import rateLimit from "express-rate-limit";
+import { z } from "zod";
+import { withUser } from "../db/with-user";
+import { HttpError } from "../lib/errors";
+import { currentUser, requireUser } from "../middleware/require-user";
+import * as repo from "../repositories/chat";
+import { ask } from "../services/chat";
+
+const askLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 40,
+  keyGenerator: (req) => req.user?.id ?? "anon",
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (_req, _res, next) =>
+    next(
+      new HttpError(
+        429,
+        ERROR_CODES.rateLimited,
+        "You're asking faster than we can answer. Please wait a few minutes.",
+      ),
+    ),
+});
+
+const idParams = z.object({ id: z.uuid() });
+const chunkParams = z.object({ chunkId: z.uuid() });
+
+export const chatRouter = Router();
+chatRouter.use(requireUser);
+
+chatRouter.get("/conversations", async (req, res) => {
+  const { id: userId } = currentUser(req);
+  res.json({ conversations: await withUser(userId, (tx) => repo.listConversations(tx, userId)) });
+});
+
+chatRouter.post("/conversations", async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const { scope } = createConversationSchema.parse(req.body);
+  const convo = await withUser(userId, async (tx) => {
+    if (scope.type === "documents") {
+      const found = await repo.existingDocumentIds(tx, userId, scope.documentIds);
+      if (found.length !== new Set(scope.documentIds).size) throw HttpError.notFound("Document");
+    }
+    return repo.createConversation(tx, userId, scope);
+  });
+  res.status(201).json(convo);
+});
+
+chatRouter.get("/conversations/:id", async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const { id } = idParams.parse(req.params);
+  const detail = await withUser(userId, async (tx) => {
+    const convo = await repo.getConversation(tx, userId, id);
+    if (!convo) return null;
+    return { ...convo, messages: await repo.listMessages(tx, userId, id) };
+  });
+  if (!detail) throw HttpError.notFound("Conversation");
+  res.json(detail);
+});
+
+chatRouter.delete("/conversations/:id", async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const { id } = idParams.parse(req.params);
+  const ok = await withUser(userId, (tx) => repo.deleteConversation(tx, userId, id));
+  if (!ok) throw HttpError.notFound("Conversation");
+  res.status(204).end();
+});
+
+/**
+ * Ask a question. The response is a Server-Sent Events stream of ChatEvent objects:
+ * status updates while we search and check, then one "done" (or "error").
+ * Validation and 404s happen before the stream opens, so they come back as normal JSON errors.
+ */
+chatRouter.post("/conversations/:id/messages", askLimiter, async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const { id } = idParams.parse(req.params);
+  const { question } = askSchema.parse(req.body);
+  const exists = await withUser(userId, (tx) => repo.getConversation(tx, userId, id));
+  if (!exists) throw HttpError.notFound("Conversation");
+
+  res.status(200);
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+
+  const send = (event: ChatEvent) => {
+    if (!res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`);
+  };
+  // Keeps proxies from closing a quiet connection while the model thinks.
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded) res.write(": ping\n\n");
+  }, 15_000);
+  try {
+    // If the client goes away we still finish and save, so the answer is there on reload.
+    await ask(userId, id, question, send);
+  } finally {
+    clearInterval(heartbeat);
+    res.end();
+  }
+});
+
+chatRouter.get("/sources/:chunkId", async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const { chunkId } = chunkParams.parse(req.params);
+  const passage = await withUser(userId, (tx) => repo.getSourcePassage(tx, userId, chunkId));
+  if (!passage) throw HttpError.notFound("Passage");
+  res.json(passage);
+});

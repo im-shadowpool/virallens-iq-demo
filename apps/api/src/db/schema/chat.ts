@@ -1,4 +1,14 @@
-import { index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { chunk, document, documentVersion } from "./documents";
 
@@ -65,7 +75,10 @@ export const citation = pgTable(
     marker: integer().notNull(),
     /** Wiped when the source document is deleted. */
     quote: text(),
+    /** True when the quote was found word for word in the cited passage after generation. */
+    verified: boolean().notNull().default(false),
     page: integer(),
+    pageEnd: integer(),
   },
   (t) => [
     index("citation_message_idx").on(t.messageId),

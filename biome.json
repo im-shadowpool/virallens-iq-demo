@@ -65,6 +65,19 @@
       "linter": {
         "enabled": false
       }
+    },
+    {
+      "includes": [
+        "apps/web/src/components/chat/rich-text.tsx",
+        "apps/web/src/components/chat/source-panel.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noArrayIndexKey": "off"
+          }
+        }
+      }
     }
   ]
 }
