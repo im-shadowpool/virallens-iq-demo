@@ -1,0 +1,46 @@
+import { z } from "zod";
+
+/** Processing stages a document version moves through, in order. */
+export const VERSION_STATUSES = [
+  "queued",
+  "parsing",
+  "chunking",
+  "embedding",
+  "briefing",
+  "ready",
+  "failed",
+] as const;
+export const versionStatusSchema = z.enum(VERSION_STATUSES);
+export type VersionStatus = z.infer<typeof versionStatusSchema>;
+
+/** File types accepted in v1, keyed by MIME type. */
+export const ACCEPTED_FILE_TYPES = {
+  "application/pdf": { label: "PDF", extensions: [".pdf"] },
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+    label: "Word",
+    extensions: [".docx"],
+  },
+  "text/plain": { label: "Text", extensions: [".txt"] },
+  "text/markdown": { label: "Markdown", extensions: [".md", ".markdown"] },
+} as const;
+export type AcceptedMimeType = keyof typeof ACCEPTED_FILE_TYPES;
+
+export const UPLOAD_LIMITS = {
+  maxFileBytes: 25 * 1024 * 1024,
+  maxPages: 500,
+  maxDocumentsPerUser: 50,
+  maxFilesPerUpload: 10,
+} as const;
+
+/** What the Document Brief contains (generated after ingestion). */
+export const documentBriefSchema = z.object({
+  summary: z.string(),
+  documentType: z.string(),
+  parties: z.array(z.string()),
+  keyFacts: z.array(
+    z.object({ label: z.string(), value: z.string(), page: z.number().int().nullable() }),
+  ),
+  outline: z.array(z.string()),
+  suggestedQuestions: z.array(z.string()),
+});
+export type DocumentBrief = z.infer<typeof documentBriefSchema>;
