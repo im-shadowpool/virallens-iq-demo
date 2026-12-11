@@ -1,0 +1,25 @@
+{
+  "name": "virallens-iq",
+  "private": true,
+  "description": "ViralLens IQ: upload your documents and get answers you can verify.",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "db:generate": "pnpm --filter @viq/api db:generate",
+    "db:migrate": "pnpm --filter @viq/api db:migrate",
+    "db:studio": "pnpm --filter @viq/api db:studio"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3"
+  }
+}

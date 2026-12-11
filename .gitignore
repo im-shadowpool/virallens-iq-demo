@@ -1,0 +1,38 @@
+# Secrets: only the example file is committed
+.env
+.env.*
+!.env.example
+
+# Dependencies and builds
+node_modules/
+.next/
+out/
+dist/
+build/
+.turbo/
+.open-next/
+.wrangler/
+coverage/
+*.tsbuildinfo
+
+# Logs and OS files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Playwright
+test-results/
+playwright-report/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# The interview brief stays local (not ours to publish)
+/ViralLens_Take-Home__Chat_With_Your_Documents.pdf
