@@ -4,7 +4,7 @@ Chat-with-your-documents (RAG) app. Users sign up, upload documents, ask questio
 
 ## Layout
 
-- `apps/web`: Next.js 16 (App Router, Cache Components on), Tailwind v4, GSAP. Read `apps/web/AGENTS.md` and the bundled docs in `node_modules/next/dist/docs/` before using a Next.js API: this version differs from older training data.
+- `apps/web`: Next.js 16 (App Router, `output: "export"`: static files, no server, so no Cache Components, `proxy.ts`, server actions or dynamic route segments), Tailwind v4, GSAP. Read `apps/web/AGENTS.md` and the bundled docs in `node_modules/next/dist/docs/` before using a Next.js API: this version differs from older training data.
 - `apps/api`: Express 5. routes → services → repositories. Drizzle ORM on Neon Postgres + pgvector.
 - `packages/shared`: Zod schemas and types used by both apps. Request/response shapes live here, not duplicated.
 - One root `.env` (copy `.env.example`). Never commit secrets; never print env values in logs or tests.

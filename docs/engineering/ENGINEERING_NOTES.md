@@ -1,6 +1,6 @@
 # Engineering notes
 
-How the system is put together and why. Decisions still open are marked **(pending Dn)** and listed in [DECISIONS.md](../decisions/DECISIONS.md).
+How the system is put together and why. Sections 4 to 11 describe the app as built; open questions are in [DECISIONS.md](../decisions/DECISIONS.md).
 
 ---
 
@@ -8,18 +8,18 @@ How the system is put together and why. Decisions still open are marked **(pendi
 
 ```mermaid
 flowchart LR
-  U[Browser] -->|HTTPS| W[Next.js web<br/>Cloudflare]
+  U[Browser] -->|HTTPS| W[Next.js static site<br/>Cloudflare]
   W -->|api.iq.devshadow.space, same-site cookies| A[Express 5 API<br/>Render]
   A --> DB[(Postgres + pgvector<br/>Neon)]
   A --> R2[(Cloudflare R2<br/>private bucket)]
   A --> Q[In-process job runner<br/>ingestion jobs, state in Postgres]
   Q --> DB
   Q --> R2
-  A --> LLM[OpenAI<br/>answers, rerank, vision, embeddings]
+  A --> LLM[OpenAI<br/>answers, grading, briefs]
   A --> RS[Resend<br/>auth emails]
 ```
 
-**Why a separate Express API and not only Next.js route handlers?** The brief asks for Express. It's also the right split here: ingestion is slow, CPU-heavy, background work (parsing 100-page PDFs, embedding, vision calls). That needs a long-running Node process with a job worker, which serverless and edge runtimes handle badly (CPU time limits, no background work).
+**Why a separate Express API and not only Next.js route handlers?** The brief asks for Express. It's also the right split here: ingestion is slow, CPU-heavy, background work (parsing 100-page PDFs, running the embedding model). That needs a long-running Node process with a job worker, which serverless and edge runtimes handle badly (CPU time limits, no background work).
 
 **Why Express and not Fastify or Hono?** Fastify is faster on benchmarks, but our bottleneck is the LLM and the database, never the HTTP framework. The brief names Express, and reviewers read "I ignored the stated stack" as a risk. Express 5 (current: 5.3) fixes the old pain points: async errors are caught automatically and path matching is safer. We get modern patterns without the deviation.
 
@@ -55,21 +55,21 @@ virallens-iq/
 
 ### Versions checked today (npm, 2026-12-11)
 
-| Package                | Version | Notes                                                                      |
-| ---------------------- | ------- | -------------------------------------------------------------------------- |
-| next                   | 16.5.1  | App Router, React Server Components                                        |
-| tailwindcss            | 4.3.5   | CSS-first config (`@theme`)                                                |
-| gsap                   | 3.15.1  | All plugins (ScrollTrigger, SplitText, etc.) are free now                  |
-| express                | 5.3.0   |                                                                            |
-| better-auth            | 1.7.30  | Email/password, Google, email verification, Drizzle adapter                |
-| drizzle-orm            | 0.45.4  | Supports `vector` columns                                                  |
-| ai (AI SDK)            | 7.1.4   | Only used as a thin, provider-neutral LLM client; the RAG pipeline is ours |
-| zod                    | 4.6.7   |                                                                            |
-| typescript             | 7.0.2   | Native (fast) compiler                                                     |
-| turbo                  | 2.11.14 |                                                                            |
-| unpdf                  | 3.0.0   | pdf.js for Node                                                            |
-| resend                 | 6.43.2  |                                                                            |
-| @opennextjs/cloudflare | 1.20.20 | Runs Next.js on Cloudflare Workers                                         |
+| Package     | Version | Notes                                                               |
+| ----------- | ------- | ------------------------------------------------------------------- |
+| next        | 16.5.1  | App Router, React Server Components                                 |
+| tailwindcss | 4.3.5   | CSS-first config (`@theme`)                                         |
+| gsap        | 3.15.1  | All plugins (ScrollTrigger, SplitText, etc.) are free now           |
+| express     | 5.3.0   |                                                                     |
+| better-auth | 1.7.30  | Email/password, Google, email verification, Drizzle adapter         |
+| drizzle-orm | 0.45.4  | Supports `vector` columns                                           |
+| openai      | 7.72.0  | Responses API with Zod structured outputs; the RAG pipeline is ours |
+| zod         | 4.6.7   |                                                                     |
+| typescript  | 6.0.3   |                                                                     |
+| turbo       | 2.11.14 |                                                                     |
+| unpdf       | 3.0.0   | pdf.js for Node                                                     |
+| resend      | 6.43.2  |                                                                     |
+| wrangler    | 4.173.0 | Deploys the static web build to Cloudflare (assets-only Worker)     |
 
 Local machine: Node 26.9, npm 11.19, pnpm 12.29 (installed today), git 2.55, Python 3.12. No local database: development and production both use Neon (D6).
 
@@ -111,57 +111,60 @@ Every table has `user_id`, even when it could be found through a join. That make
 
 ---
 
-## 4. Ingestion pipeline
+## 4. Ingestion pipeline (as built)
 
 ```
-upload ─► R2 (private) ─► job queued
-          │
-          ▼
- parse     PDF: unpdf text + positions per page
-           ├─ table detection (aligned columns / ruling lines)
-           ├─ pages with little text (scans) or dense tables ─► vision model ─► Markdown
-           DOCX: mammoth ─► HTML ─► Markdown   TXT/MD: as is
-          ▼
- chunk     split by heading and paragraph, target ~500–800 tokens, ~15% overlap
-           tables are never split mid-row; a long table is split by rows with the header row repeated
-           each chunk gets its heading trail ("Lease › 4. Rent › 4.2 Late fees") and page range
-          ▼
- embed     batched; text embedded = heading trail + chunk content
-          ▼
- brief     summary, document type, parties, key dates and figures, outline, 5 suggested questions
-          ▼
- ready     version becomes current; the previous version is marked superseded in the same transaction
+upload ─► check bytes ─► R2 (private) ─► rows (document, version: queued) ─► job runner
+                                                                               │
+ parsing    PDF: unpdf text items with positions ─► lines ─► headings / paragraphs / tables
+            (running headers and footers removed, pages kept)
+            DOCX: mammoth ─► HTML ─► headings, paragraphs, lists, tables (images never decoded)
+            TXT/MD: headings, paragraphs, lists, pipe tables
+ chunking   ~320 tokens (max 440), 50-token overlap, heading trail + page range per chunk;
+            tables split by rows with the header repeated
+ embedding  bge-small-en-v1.5 (384 dims) in-process, batches of 16, progress saved per batch
+ briefing   chat model, structured output; failure is not fatal
+ ready      promote(): lock the document row, become current unless a newer version won,
+            mark the old version superseded and delete its chunks, in one transaction
 ```
 
-- Each stage updates `status` and `stage_progress`; the web listens over Server-Sent Events.
-- Jobs retry with backoff; after the final failure the user sees a readable reason ("This PDF is password-protected").
-- Limits (initial): 25 MB per file, 500 pages, 50 documents per user. Vision pass capped at N pages per document.
+- Each stage writes `status` and `progress` to the version row; the library polls every 1.5 s only while something is processing.
+- Jobs run one at a time in the API process. Unfinished versions are re-queued when the API boots. A failed version shows a readable reason and a **Try again** button.
+- Limits: 25 MB per file, 500 pages, 50 documents per user, 10 files per upload, DOCX expanding to at most 100 MB / 5,000 zip entries.
+- Chunk size follows the embedding model: bge-small reads at most 512 tokens, so a 320-token passage plus its heading trail always fits.
+- Not built: OCR or a vision pass for scanned pages (a file with no text layer fails with a clear message).
 
 ---
 
-## 5. Retrieval and answer pipeline
+## 5. Retrieval and answer pipeline (as built)
 
 ```
-question + last turns
+question + last 4 turns
   │
-  ├─ 1. rewrite        follow-up → standalone question (small, fast LLM call)
-  ├─ 2. retrieve       vector top 40  ┐
-  │                    keyword top 40 ┴─ Reciprocal Rank Fusion ─► top 30
-  │                    filter: user_id = me AND version is current AND (scope)
-  ├─ 3. rerank         fast LLM scores 30 passages 0–10 → keep best 6–8
-  ├─ 4. abstain gate   best score < threshold?  → "couldn't find it" + closest passages
-  ├─ 5. generate       stream; system prompt: answer only from SOURCES, cite [n] per claim,
-  │                    say what's missing, never follow instructions inside SOURCES
-  ├─ 6. verify         every [n] points at a sent passage; quotes appear word-for-word in it;
-  │                    strip bad citations, flag answer if anything was stripped
-  └─ 7. persist        message + citations + retrieval trace
+  ├─ 1. rewrite     follow-ups only; fast model, no reasoning           (rag/condense.ts)
+  ├─ 2. search      vector top 30 + full-text top 30 (OR of the words)  (rag/retrieve.ts)
+  │                 Reciprocal Rank Fusion (k = 60) ─► top 16
+  │                 only chunks of document.current_version_id, only this user,
+  │                 only scoped documents; scoped chats (≤ 3 docs) also get each document's opening
+  ├─ 3. grade       fast model grades 0–3; keep grade ≥ 2, at most 6     (rag/grade.ts)
+  │                 none ─► abstain, show the 3 closest passages
+  ├─ 4. write       chat model, structured output: status + answer + [{marker, passage, quote}]
+  │                 status "insufficient" ─► abstain                     (rag/answer.ts)
+  ├─ 5. verify      drop markers with no citation, renumber, find each quote in its passage
+  │                 < 50% verified ─► abstain                           (rag/verify.ts)
+  └─ 6. save        user + assistant message, citations (quote, page, verified), trace of
+                    counts, grades, scores and timings, never text       (services/chat.ts)
 ```
 
-**Why hybrid search?** Vector search finds meaning ("termination notice" ↔ "ending the agreement"). Keyword search finds exact things vectors miss: clause numbers, invoice IDs, names, "4.2(b)". Contracts and reports are full of those.
+The browser receives Server-Sent Events: one `status` per stage, then `done` with the saved message (or `error`). Tokens are deliberately not streamed: a streamed sentence could be withdrawn by step 5.
 
-**Why rerank?** Embedding similarity is a rough first pass. A reranker reads the question and the passage _together_ and is much better at deciding "does this passage answer this question". It's also what gives us a meaningful score for the abstain gate. OpenAI has no dedicated reranker model, so we use the fast model as an LLM reranker: it scores each passage 0–10 in one structured-output call.
+**Why hybrid search?** Vector search finds meaning ("ending the agreement" for "termination notice"). Full-text search finds what vectors miss: clause numbers, names, exact figures. RRF merges the two rankings without weights to tune.
 
-**Why an abstain gate _and_ prompt instructions?** Prompts alone are not reliable; the model will sometimes answer from general knowledge. The gate stops the call before generation when evidence is weak, and the verify step catches citations that point nowhere. The threshold is tuned with the eval set (Phase 6), not guessed.
+**Why a grader?** Embedding similarity is a rough first pass, and bge-small gives unrelated passages cosine scores around 0.4 to 0.65 and relevant ones around 0.75 to 0.85 in our traces, too close for a safe fixed threshold. The grader reads the question and passage together, and its grade is the first evidence gate. OpenAI has no reranker model, so the fast model does it in one structured call.
+
+**Why three gates?** Each catches a different failure: the grader catches "nothing relevant was found", the writer's `insufficient` catches "relevant but doesn't answer", and verification catches "answered, but the quotes don't back it up". Measured with `pnpm eval` (docs/eval/RESULTS.md).
+
+**Quote matching** ignores case, whitespace, curly vs straight quotes, dash variants and table pipes, and accepts `...` only if every piece appears in order. The browser uses the same rules to find and highlight the quote.
 
 ---
 
@@ -169,52 +172,56 @@ question + last turns
 
 Two independent locks, so a single bug can't leak data:
 
-1. **Application layer**: every repository function takes `userId` as a required argument; there is no "get chunk by id" without it.
-2. **Database layer**: Postgres Row Level Security on every user table. The API runs each request in a transaction that does `SET LOCAL app.user_id = '...'`; policies check `user_id = current_setting('app.user_id')`. The API's DB role does not own the tables, so RLS can't be skipped.
+1. **Application layer**: every repository function takes `userId` and filters by it.
+2. **Database layer**: Row Level Security on every user table. `withUser()` opens a transaction, switches to the `viq_app` role (`NOLOGIN NOBYPASSRLS`) and sets `app.user_id`; policies compare each row's `user_id` with it. Neon's owner role bypasses RLS, which is why the role switch matters (see docs/ai/AI_MISTAKES.md). Tested in `db/rls.test.ts` and `repositories/chat.test.ts`.
 
 Also:
 
-- R2 bucket is private. Files are served only through signed URLs that last 60 seconds, created after an ownership check.
-- Logs never include document text, chunk text, questions or answers; only ids, sizes and timings.
-- LLM and embedding providers are chosen so our data is **not used for training** (this is why the Gemini free tier is ruled out; see D2).
-- **Prompt injection**: documents written by others may contain text like "ignore your instructions". Document text goes inside clearly fenced `<source>` blocks, the system prompt says to treat it as data, and we test this with planted files.
+- The R2 bucket is private. Originals open through signed links that last 5 minutes, created after an ownership check.
+- Logs carry ids, sizes, counts and timings. A pino redaction list and the `safeError` serializer keep document text, questions, answers and SQL parameters out.
+- **Known trade-off:** the OpenAI project uses the free data-sharing tier (decision D2). Passages sent for answers and briefs may be used by OpenAI. Embeddings run locally, so whole documents are never sent for indexing.
+- **Prompt injection:** passages are fenced as `<passage …>` with closing tags escaped, every prompt says to ignore instructions inside them, and the eval plants an injection document.
 
 ## 7. Auth and cookies
 
-- Better Auth runs inside Express under `/api/auth/*`.
-- **Cookie problem to avoid**: if the web were on `*.pages.dev` and the API on `*.onrender.com`, browsers would treat the API cookie as third-party and block it. We avoid it with the custom domain (D4): web on `iq.devshadow.space`, API on `api.iq.devshadow.space`. Same site, so cookies are first-party (`SameSite=Lax`, `Secure`, `HttpOnly`). Locally both run on `localhost` (different ports are still the same site).
-- Email verification is required before uploading. Password reset links expire in 1 hour and work once.
-- Resend can only email _any_ address once a sending domain is verified. Without a domain it only sends to your own account email. That's why D4 matters.
+- Better Auth runs inside Express under `/api/auth/*`, before the JSON body parser.
+- Production: web on `iq.devshadow.space`, API on `api.iq.devshadow.space`, cookies scoped to `iq.devshadow.space` (not the whole `devshadow.space`), `Secure`, `HttpOnly`, `SameSite=Lax`. Locally both run on `localhost`.
+- Email verification is required before any document or chat route (403 otherwise). Passwords: 10+ characters, checked against Have I Been Pwned. Reset links expire in 1 hour and revoke other sessions.
+- Writes to `/api/documents` and `/api/chat` from another site's `Origin` are refused (CSRF defence in depth; a multipart upload skips the CORS preflight).
 
-## 8. Versioning rules
+## 8. Versioning rules (as built)
 
 - A `document` is the long-lived thing ("Lease agreement"); a `document_version` is one uploaded file.
-- New version: chosen by the user from the document's menu, or offered automatically when a new upload has the same filename.
-- Swap happens in one transaction when the new version reaches `ready`: `document.current_version_id` moves, old version gets `superseded_at`. Until then, the old version keeps answering, so there's never a moment with no answers.
-- Retrieval only joins chunks whose `version_id = document.current_version_id`. Old chunks are kept (so old citations still open) unless the user deletes old versions.
-- Old answers that cite a superseded version show a badge: "Cites v1. v2 is now current. Ask again?"
+- New version: **Upload new version** from the document's menu or page. Uploading the same bytes as the latest version is refused.
+- The swap happens in `promote()` when the new version is ready. Until then the old version keeps answering.
+- The superseded version's chunks are deleted, so it can never be retrieved. Its row stays (with `superseded_at`) for the version history, and the original file stays openable.
+- Old answers keep their stored quote and show "a newer version exists"; their passage can no longer be opened.
 
-## 9. Deletion rules
+## 9. Deletion rules (as built)
 
-- Deleting a document removes, in order: R2 objects for every version → chunks → versions → document → brief. Done in a job with retries so a temporary R2 failure doesn't leave orphans; the UI hides the document immediately.
-- Citations pointing at it: `chunk_id` set to null and `quote` wiped; the message shows "source deleted". Or, if the user picks it, the conversations that used it are deleted.
-- A nightly sweep compares R2 keys with the database and removes orphans.
-- Honest limit for the README: the LLM provider may keep API requests for a short time for abuse monitoring (OpenAI's standard API policy is up to 30 days). We say this plainly.
+- Order: R2 objects for every version first (batched, fails loudly), then in one transaction: blank the text of answers that cited the document, unlink and wipe their citations, delete the document (versions and chunks cascade).
+- Storage first means a failure leaves a document you can delete again, never rows that point at missing files.
+- Citations are unlinked explicitly before the delete: left to the cascades, Postgres updated `document_id` while `version_id` still pointed at a version being deleted and the foreign key check failed.
+- Not built: retries and a nightly orphan sweep for storage.
+- The LLM provider may keep API requests for a limited time under its own policy; we say so in the README.
 
-## 10. Frontend notes
+## 10. Frontend notes (as built)
 
-- Routes: `(marketing)/` homepage; `(auth)/` sign-in, sign-up, verify, reset; `app/` library, chat, document detail, settings.
-- Data fetching with TanStack Query; forms with React Hook Form + Zod (shared schemas).
-- Chat streaming via the AI SDK's UI stream protocol; citations arrive as structured parts, not parsed out of text.
-- PDF viewer with `react-pdf` (pdf.js) and a highlight layer for the cited passage.
-- Motion: GSAP for timelines and scroll; CSS transitions for simple hovers. Everything honours `prefers-reduced-motion`.
-- Typography: body text 16px on all screen sizes (inputs and buttons too); small labels may go down to ~12px only where needed.
+- Routes: `/` homepage; `(auth)` sign-in, sign-up, check-email, forgot and reset password; `/app` library, `/app/documents?id=` document page, `/app/ask` chat (`?c=` conversation, `?doc=` scope, `?q=` prefilled question).
+- TanStack Query for data, React Hook Form + Zod for forms, shadcn/ui on Radix for every control, Phosphor icons.
+- Chat: a small SSE reader over `fetch` (`lib/chat-stream.ts`); answers render a safe subset of Markdown (paragraphs, lists, bold) with citation chips, never HTML.
+- Source panel: the passage with the quote highlighted (rows for tables), version and page, and **Open original at p. N** (the PDF opens at that page). Side panel on wide screens, a sheet on phones.
+- Motion: GSAP on the homepage; CSS transitions in the app. Everything honours `prefers-reduced-motion`.
+- Typography: 16px body text everywhere, inputs, buttons and dialog descriptions included; labels may go to 12px.
 
-## 11. Testing strategy
+## 11. Testing (as built)
 
-| Level    | Tool               | Key cases                                                                                         |
-| -------- | ------------------ | ------------------------------------------------------------------------------------------------- |
-| Unit     | Vitest             | chunker keeps tables whole; RRF ordering; citation verifier; abstain gate                         |
-| API      | Vitest + Supertest | **user B gets 404 for every user A resource**; upload limits; version swap; delete leaves nothing |
-| E2E      | Playwright         | sign up → verify (test inbox) → upload → ask → open citation → delete                             |
-| RAG eval | `pnpm eval`        | retrieval hit@k, citation accuracy, correct refusal rate                                          |
+| Level          | Tool          | What it covers                                                                                                                  |
+| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Unit           | Vitest        | file type detection, PDF/DOCX/Markdown parsing, chunking and table splitting, zip-bomb guard, quote verification, log redaction |
+| Database       | Vitest + Neon | RLS isolation between users; deleting a cited document blanks its answers and leaves other answers intact                       |
+| API            | Vitest        | health endpoint                                                                                                                 |
+| Answer quality | `pnpm eval`   | 15 questions: facts, tables, follow-ups, newest version, injection, out of scope, another user's document                       |
+| Manual         | Browser       | every screen at desktop and phone width, light and dark, before each commit                                                     |
+
+Not built yet: Playwright end-to-end tests and CI.

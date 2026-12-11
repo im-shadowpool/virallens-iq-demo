@@ -21,7 +21,9 @@ The brief gives six user complaints. Each one becomes a feature we can show in t
 
 ---
 
-## Phase 0: Plan and decisions (this phase)
+## Phase 0: Plan and decisions
+
+**Status: done.**
 
 - [x] Read the brief, research the stack, write the plan, engineering notes and RAG guide
 - [x] Install pnpm
@@ -33,6 +35,8 @@ The brief gives six user complaints. Each one becomes a feature we can show in t
 ---
 
 ## Phase 1: Foundation, brand and design system
+
+**Status: done.**
 
 Goal: a monorepo that starts with one command, a real database schema, and the brand.
 
@@ -51,6 +55,8 @@ Goal: a monorepo that starts with one command, a real database schema, and the b
 
 ## Phase 2: Authentication
 
+**Status: done** (Google sign-in needs its redirect URI added in Google Cloud for each environment).
+
 Goal: anyone can sign up, verify their email, sign in with email+password or Google, reset a password, and sign out.
 
 1. **Better Auth** on the API (Drizzle adapter, sessions in Postgres, httpOnly secure cookies).
@@ -65,6 +71,8 @@ Goal: anyone can sign up, verify their email, sign in with email+password or Goo
 ---
 
 ## Phase 3: Documents and ingestion
+
+**Status: done, with changes:** no vision pass for scanned pages; progress is polled instead of SSE; the delete dialog has no choice (see D7). Verified live: upload, brief, v2 swap, delete leaves zero objects and zero chunks.
 
 Goal: upload, process, version and delete documents, with live progress.
 
@@ -84,6 +92,8 @@ Goal: upload, process, version and delete documents, with live progress.
 
 ## Phase 4: RAG chat
 
+**Status: done, with changes:** grader scores 0 to 3; answers appear after quote verification instead of streaming tokens; the source panel shows the highlighted passage and opens the PDF at the page instead of an in-app PDF viewer.
+
 Goal: ask questions, get streamed answers with citations you can check, or an honest "not found".
 
 1. **Query rewrite**: turns a follow-up ("what about the second one?") into a standalone question using the chat history.
@@ -100,6 +110,8 @@ Goal: ask questions, get streamed answers with citations you can check, or an ho
 
 ## Phase 5: Homepage and motion
 
+**Status: done** (built before Phase 3). Lighthouse not yet measured; command palette not built.
+
 Goal: a landing page and app polish that make people stop scrolling.
 
 1. **Homepage**: hero with an animated demo of a question being answered with citations; how-it-works told through scroll (GSAP ScrollTrigger); trust section (privacy, versions, delete); a CTA. Skills: `gpt-taste` (GSAP), `design-taste-frontend`, `impeccable`.
@@ -113,6 +125,8 @@ Goal: a landing page and app polish that make people stop scrolling.
 
 ## Phase 6: Quality, security and evaluation
 
+**Status: mostly done:** `pnpm eval` (15/15 on two runs), unit and database tests, manual security review with fixes. Not built: Playwright end-to-end tests and CI.
+
 1. **RAG evaluation**: a small set of test documents with known questions and answers, including questions that _should_ be refused. `pnpm eval` reports retrieval hit rate, citation accuracy, and correct refusals. We use it to tune chunk size and the abstain threshold, and we put the numbers in the README.
 2. **Tests**: Vitest unit tests (chunking, citation check, RRF), Supertest API tests (tenant isolation: user B can never read user A's anything), Playwright end-to-end smoke test (sign up → upload → ask → cite → delete).
 3. **Security pass**: `/security-review`, upload checks, rate limits, CORS, headers (helmet), prompt-injection test documents, deletion completeness test.
@@ -124,7 +138,9 @@ Goal: a landing page and app polish that make people stop scrolling.
 
 ## Phase 7: Ship
 
-1. Deploy: Neon (database), R2 (files), API host (see D3), Cloudflare (web).
+**Status: README, AI setup and demo script written. Deployment config and runbook ready ([DEPLOY.md](../runbooks/DEPLOY.md)); the account steps are with the owner.**
+
+1. Deploy: Neon (database), R2 (files), Render (API), Cloudflare (web, as static files).
 2. **README** with every section the brief asks for: how to run, how it works, decisions and trade-offs, what we left out and why, biggest risks.
 3. **AI setup** doc: CLAUDE.md, main prompts, and the "where the AI was wrong and how we caught it" story (from the running log).
 4. Demo video script: a 2-minute demo, then the one decision we'd defend hardest (proposed: _refusing to answer is a feature_: the abstain gate plus word-for-word citation checks).

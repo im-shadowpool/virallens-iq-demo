@@ -111,7 +111,7 @@ Recommendation: **A or B.**
 
 ---
 
-## D5. File storage
+## D5. File storage: decided, **Cloudflare R2**
 
 **Cloudflare R2** (recommended, and what you suggested): yes, it supports this well. S3-compatible API, 10 GB free, no fees for downloads, private by default, signed URLs. We use the standard AWS S3 SDK pointed at R2, so we're not locked in.
 
@@ -141,7 +141,11 @@ Docker isn't on this machine. It lets `docker compose up` run a local Postgres, 
 
 ---
 
-## D7. What happens to chats when a document is deleted?
+## D7. What happens to chats when a document is deleted? Decided while building: **stricter than A**
+
+Built: deleting a document wipes the quotes **and** replaces the text of every answer that cited it with "This answer quoted a document that has since been deleted, so its text was removed." The rest of each chat stays. Reason: an answer repeats the document's facts, so removing only the quotes would leave the content behind, which breaks "delete means gone". There is no choice in the dialog; the dialog says what will happen.
+
+Options as originally proposed:
 
 - **A.** (recommended) Ask in the delete dialog: "Remove quotes from 3 chats" (default) or "Delete those 3 chats".
 - B. Always delete the chats.
@@ -149,7 +153,7 @@ Docker isn't on this machine. It lets `docker compose up` run a local Postgres, 
 
 ---
 
-## D8. Which file types in v1?
+## D8. Which file types in v1? Decided: **A**
 
 - **A.** (recommended) PDF, DOCX, TXT, Markdown. Covers contracts, policies, manuals, reports.
 - B. Also spreadsheets (XLSX/CSV) and images (OCR). More work, better as a v2 feature (see ROADMAP_V2.md).
@@ -158,15 +162,32 @@ Docker isn't on this machine. It lets `docker compose up` run a local Postgres, 
 
 ## Already decided (tell me if you disagree)
 
-| Area        | Choice                                         | Why                                                                                                                     |
-| ----------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Language    | TypeScript everywhere                          | Brief                                                                                                                   |
-| Frontend    | Next.js 16 + Tailwind v4 + GSAP                | Brief + your request                                                                                                    |
-| Backend     | **Express 5** (not Fastify)                    | The brief names Express; Express 5 is modern; HTTP speed isn't our bottleneck                                           |
-| Database    | Postgres + pgvector on Neon                    | One database for data, vectors, keyword search and the job queue. Fewer moving parts                                    |
-| ORM         | Drizzle                                        | Type-safe, SQL-first, handles vectors                                                                                   |
-| Auth        | Better Auth                                    | Open source, runs inside our Express app, has email/password, verification, reset and Google                            |
-| Email       | Resend (HTTP API, not SMTP)                    | Simpler and more reliable than SMTP; same service                                                                       |
-| Jobs        | In-process queue; job state stored in Postgres | No Redis, and no constant polling that would keep Neon awake and burn its free compute hours (see ENGINEERING_NOTES §4) |
-| Monorepo    | pnpm workspaces + Turborepo                    | Web, API and shared types in one repo                                                                                   |
-| Web hosting | Cloudflare (OpenNext adapter)                  | Your choice                                                                                                             |
+| Area        | Choice                                                        | Why                                                                                                                     |
+| ----------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Language    | TypeScript everywhere                                         | Brief                                                                                                                   |
+| Frontend    | Next.js 16 + Tailwind v4 + GSAP                               | Brief + your request                                                                                                    |
+| Backend     | **Express 5** (not Fastify)                                   | The brief names Express; Express 5 is modern; HTTP speed isn't our bottleneck                                           |
+| Database    | Postgres + pgvector on Neon                                   | One database for data, vectors, keyword search and the job queue. Fewer moving parts                                    |
+| ORM         | Drizzle                                                       | Type-safe, SQL-first, handles vectors                                                                                   |
+| Auth        | Better Auth                                                   | Open source, runs inside our Express app, has email/password, verification, reset and Google                            |
+| Email       | Resend (HTTP API, not SMTP)                                   | Simpler and more reliable than SMTP; same service                                                                       |
+| Jobs        | In-process queue; job state stored in Postgres                | No Redis, and no constant polling that would keep Neon awake and burn its free compute hours (see ENGINEERING_NOTES §4) |
+| Monorepo    | pnpm workspaces + Turborepo                                   | Web, API and shared types in one repo                                                                                   |
+| Web hosting | Cloudflare, static export (changed while building, see below) | Your choice; static because the web app needs no server                                                                 |
+
+---
+
+## Decisions made while building (2026-12-11)
+
+| Decision                                                                                                  | Why                                                                                                                                                | Trade-off                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Embeddings run locally (bge-small-en-v1.5, 384 dims)                                                      | The OpenAI project returns 403 for embedding models; local is free and keeps document text on our server                                           | Smaller model than OpenAI's; English only; the API process sits at ~285 MB with the model loaded and peaks ~300 MB while indexing (ONNX memory arena off, see AI_MISTAKES) |
+| Chunks of ~320 tokens (max 440), 50 overlap                                                               | bge-small reads at most 512 tokens; smaller chunks also give tighter citations                                                                     | More chunks per document; context can be split across passages (overlap and heading trails reduce this)                                                                    |
+| Fast-model grader (0 to 3) instead of a 0 to 10 reranker score                                            | A small model is more consistent with four clearly described levels; grade ≥ 2 is the first evidence gate                                          | One extra model call (~2.5 s) per question                                                                                                                                 |
+| Answers shown only after quote verification (stages streamed, tokens not)                                 | A streamed sentence could be withdrawn by verification                                                                                             | Feels slower than token streaming; mitigated by live stages                                                                                                                |
+| Library progress by polling (1.5 s while processing) instead of SSE                                       | Simple, survives API restarts, stops when nothing is processing                                                                                    | Up to 1.5 s delay in progress updates                                                                                                                                      |
+| Superseded versions' chunks are deleted, not kept                                                         | An old version can never be retrieved, even by a query bug                                                                                         | Old citations can't reopen their passage (the stored quote remains)                                                                                                        |
+| Writes from other sites' `Origin` refused on documents and chat                                           | Multipart uploads skip the CORS preflight; this backs up SameSite cookies                                                                          | Non-browser clients must omit `Origin` or send ours                                                                                                                        |
+| Web app exported as static files, not run with OpenNext                                                   | All data is fetched from the API in the browser, so a Next.js server adds nothing; static files can't cold-start and need no adapter for Next 16.5 | No Cache Components, no `proxy.ts`, no dynamic route segments (the document page is `/app/documents?id=`); private pages render a skeleton first                           |
+| Embedding model downloaded during the Render build                                                        | A cold start would otherwise fetch ~35 MB from Hugging Face before the first answer                                                                | Longer builds                                                                                                                                                              |
+| Quote check ignores apostrophes and quote marks, and re-points a quote found in exactly one other passage | An eval run withheld a correct answer over a quote mismatch; these differences never change the words                                              | Slightly looser than byte-exact; the trace records why any quote failed                                                                                                    |
