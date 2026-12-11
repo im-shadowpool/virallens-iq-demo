@@ -1,9 +1,11 @@
+import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
-import { env } from "./lib/env";
-import { errorHandler, notFoundHandler } from "./lib/errors";
+import { getAuth } from "./auth/auth";
+import { configured, env } from "./lib/env";
+import { errorHandler, HttpError, notFoundHandler } from "./lib/errors";
 import { logger } from "./lib/logger";
 import { healthRouter } from "./routes/health";
 
@@ -27,10 +29,26 @@ export function createApp() {
       logger,
       // Health checks every few seconds would drown the log.
       autoLogging: { ignore: (req) => req.url === "/health" },
+      // Method, path and status only: no headers (cookies), no query strings (tokens).
+      serializers: {
+        req: (req: { id: unknown; method: string; url: string }) => ({
+          id: req.id,
+          method: req.method,
+          path: req.url.split("?")[0],
+        }),
+        res: (res: { statusCode: number }) => ({ status: res.statusCode }),
+      },
     }),
   );
 
-  // Better Auth's handler is mounted here in Phase 2, BEFORE express.json() (it reads the raw body).
+  // Better Auth reads the raw body, so it is mounted BEFORE express.json().
+  app.all("/api/auth/{*path}", (req, res, next) => {
+    if (!configured.database || !env.BETTER_AUTH_SECRET) {
+      next(HttpError.notConfigured("Sign-in"));
+      return;
+    }
+    return toNodeHandler(getAuth())(req, res);
+  });
 
   app.use(express.json({ limit: "1mb" }));
 
