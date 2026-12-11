@@ -64,6 +64,13 @@ pnpm eval
 - **Web links.** Paste a public page or PDF address and a copy of its text is saved as a document, with the address kept as its source. The server only fetches public addresses (private, loopback and cloud metadata ranges are refused, at every redirect) on ports 80 and 443, up to 10 MB.
 - **Fuller answers with follow-ups.** The first sentence answers the question in full, then up to three sentences of context from the same passages. Up to three follow-up questions sit under the answer, each one answerable from the passages already found.
 - **Quieter sources.** Citations are small numbered chips; hovering one shows the quote, and the full source list opens on click.
+- **5 GB of private cloud storage per account.** Every version counts. The limit is enforced inside the upload transaction under a per-user lock, so parallel uploads can't overshoot it. Settings › Storage shows what uses space.
+- **Settings and delete my account.** Answer language, length, tables and visuals, follow-ups, personal instructions, theme, password and sessions. Deleting the account removes every stored file first, then every row, then the account; if storage refuses, nothing is deleted.
+- **Scanned PDFs and photos (OCR).** Pages without a text layer, and PNG, JPEG or WebP photos, are read by a vision model page by page, tables included, keeping page numbers for citations. Capped at 40 pages per file; skipped pages are reported on the document page.
+- **Tables and checked infographics.** Comparisons come back as tables with a Source column. Answers and notes can carry stat tiles, bar charts, timelines or steps, but an item is shown only if its figure appears in a verified source passage.
+- **Notes.** Short notes, a one-page summary, a study guide or a visual summary of any document, with page references, downloadable as PDF or Word.
+- **Research mode.** Next to the mic you can switch from Documents to Research. The checked, cited answer from your documents comes first, unchanged; a separate, labelled "Beyond your documents" section adds web findings with links. Only the question is searched, never document text.
+- **Indian languages.** Answers and notes in Hindi, Bengali, Telugu, Marathi, Tamil, Gujarati, Kannada, Malayalam, Punjabi or Odia (or English), and questions can be asked in them. Quotes stay in the document's own words so they can still be verified.
 - **Voice input.** The mic button uses the browser's own speech recognition, in the browser's language. Nothing is recorded by our server, but note that Chrome sends the audio to Google's speech service to turn it into text.
 
 ## How it works
@@ -141,14 +148,13 @@ The declined questions include a near miss (the lease mentions fees and notice b
 
 ## What we left out, and why
 
-- **Scanned PDFs and images.** No OCR or vision pass yet; a file with no text layer gets a clear message. It is the biggest gap for real-world PDFs and the next thing to build.
 - **Highlighting inside the PDF itself.** The passage is shown with the quote highlighted, and the original opens at the right page, but there is no overlay on the rendered page.
-- **Spreadsheets, slides and images as inputs.** PDF, Word, Markdown and text cover contracts, policies and reports.
+- **Spreadsheets and slides as inputs.** PDF (scanned too), Word, Markdown, text and photos cover contracts, policies and reports.
 - **Page numbers for Word files.** DOCX has no fixed pages; citations show the section instead.
 - **Sharing and teams.** Every document belongs to one person.
 - **Retries and an orphan sweep for storage deletes.** Delete removes files first and database rows second, so a failure leaves a document you can delete again, never rows pointing at missing files. A nightly sweep would catch anything left behind.
 - **End-to-end browser tests and CI.** Unit tests, database tests and the eval exist; a Playwright run of sign-up to delete and a GitHub Actions workflow do not yet.
-- **Languages other than English.** Full-text search and the embedding model are English.
+- **Search in other languages, and a translated interface.** Answers and notes come in 11 languages, but search runs in English (questions are translated first), so a document written in Hindi or Tamil is found less reliably than an English one. The interface itself is English.
 
 ## Biggest risks
 

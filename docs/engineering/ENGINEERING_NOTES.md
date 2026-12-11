@@ -213,7 +213,8 @@ Also:
 
 ## 10. Frontend notes (as built)
 
-- Routes: `/` homepage; `(auth)` sign-in, sign-up, check-email, forgot and reset password; `/app` library, `/app/documents?id=` document page, `/app/ask` chat (`?c=` conversation, `?doc=` scope, `?q=` prefilled question).
+- Routes: `/` homepage; `(auth)` sign-in, sign-up, check-email, forgot and reset password; `/app` library, `/app/documents?id=` document page, `/app/ask` chat (`?c=` conversation, `?doc=` scope, `?q=` prefilled question), `/app/notes` (`?id=` one note), `/app/settings` (`?tab=`).
+- Composer: scope on the left; language and answer mode (Documents / Research) before the mic. The mode is remembered per browser, the language is the account setting.
 - TanStack Query for data, React Hook Form + Zod for forms, shadcn/ui on Radix for every control, Phosphor icons.
 - Chat: a small SSE reader over `fetch` (`lib/chat-stream.ts`); answers render a safe subset of Markdown (paragraphs, lists, bold) with citation chips, never HTML.
 - Source panel: the passage with the quote highlighted (rows for tables), version and page, and **Open original at p. N** (the PDF opens at that page). Side panel on wide screens, a sheet on phones.
@@ -222,14 +223,26 @@ Also:
 - Spaces: `/app/spaces` lists them, `/app/spaces?id=` shows one; a new chat in a space is `/app/ask?space=`. A suggested question is handed to the Ask page through `sessionStorage` and sent on arrival.
 - Live steps: one line that wipes in from the left as each stage starts, with a shimmer on the text. The wipe uses `left` and `clip-path`, not transform or opacity: Chrome stops painting a `background-clip: text` gradient inside a transformed or fading layer, which left the label invisible.
 
-## 11. Testing (as built)
+## 11. Accounts, storage, OCR, notes, research and languages (as built)
 
-| Level          | Tool          | What it covers                                                                                                                  |
-| -------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Unit           | Vitest        | file type detection, PDF/DOCX/Markdown parsing, chunking and table splitting, zip-bomb guard, quote verification, log redaction |
-| Database       | Vitest + Neon | RLS isolation between users; deleting a cited document blanks its answers and leaves other answers intact                       |
-| API            | Vitest        | health endpoint                                                                                                                 |
-| Answer quality | `pnpm eval`   | 15 questions: facts, tables, follow-ups, newest version, injection, out of scope, another user's document                       |
-| Manual         | Browser       | every screen at desktop and phone width, light and dark, before each commit                                                     |
+- **Settings** live in `user_settings` (one row per user, RLS like every user table). `GET /api/account/settings` returns defaults when there is no row, plus `capabilities` (`webResearch`, `ocr`) so the UI can grey out what isn't available.
+- **Storage quota** (5 GB, `STORAGE_QUOTA_BYTES` in shared): the sum of `size_bytes` over every version. Checked before upload for a friendly message, then again inside the insert transaction under `pg_advisory_xact_lock(hashtextextended('quota:'||user_id, 0))`, so two parallel uploads can't both slip under the limit. Over quota is HTTP 413.
+- **Account deletion** uses Better Auth's `deleteUser` with `beforeDelete: purgeUserData`: R2 objects for every version first (a failure aborts and the account stays), then chats, notes, spaces, documents and settings, then Better Auth removes the user, sessions and accounts. Password accounts must give the password; Google accounts need a session under a day old.
+- **OCR**: a PDF page with fewer than 40 characters in its text layer counts as scanned. Scanned pages are cut out with pdf-lib, 4 per request, and sent to `OPENAI_VISION_MODEL` with structured output `{pages:[{page, markdown}]}`; the Markdown goes through the normal block parser so tables survive, stamped with the real page number. Images go in as `input_image`. At most `OCR_MAX_PAGES` (40) per version; skipped pages are recorded in `document_version.notice` and shown on the document page. OCR counts against the daily token budget.
+- **Visuals** (`rag/visual.ts`): the model proposes `{type, title, unit, items[{label, display, detail, ref}]}`. An item survives only if its `ref` is a verified citation (answers) or a page (notes) whose text contains the item's figure; bar values are parsed from that text, not trusted from the model. Fewer than 2 surviving items drops the visual. The same rule as quotes: nothing is shown that we couldn't check.
+- **Tables**: Markdown pipe tables, rendered by our own small parser in `rich-text.tsx` (no HTML). Comparisons must be tables, with a final Source column of citation markers.
+- **Research mode** (`rag/research.ts`): runs after the grounded answer and never changes it or the abstain gate. One OpenAI `web_search` call with only the question (never document text), capped by `WEB_SEARCH_DAILY_LIMIT` per day across all users. Sources are cleaned of tracking parameters and cited inline as `[wN]`. Stored in `message.research`, shown in a dashed "Beyond your documents" box.
+- **Languages** (`packages/shared/src/languages.ts`): answers and notes are written in the chosen language; quoted evidence stays in the document's words so verification still works. Search stays English (bge-small-en), so a question in an Indian script is translated to an English query in `condenseQuestion`. The UI itself stays English.
+- **Notes** (`services/notes.ts`): generated in the background in-process from up to 60k characters of the current version's passages (evenly sampled for long documents, flagged `partial`), at most 3 generating per user, failed on boot if interrupted. Word export is built server-side with `docx` (complex-script font "Nirmala UI" so Indic text displays). PDF export is the browser's print of the note (`data-print-root`), because pdf-lib with fontkit cannot shape Indic scripts.
+
+## 12. Testing (as built)
+
+| Level          | Tool          | What it covers                                                                                                                                                                                                 |
+| -------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit           | Vitest        | file type detection, PDF/DOCX/Markdown parsing, chunking and table splitting, zip-bomb guard, quote verification, log redaction                                                                                |
+| Database       | Vitest + Neon | RLS isolation between users; deleting a cited document blanks its answers and leaves other answers intact; settings RLS, storage quota, account purge (stops on a storage error, leaves other users untouched) |
+| API            | Vitest        | health endpoint                                                                                                                                                                                                |
+| Answer quality | `pnpm eval`   | 15 questions: facts, tables, follow-ups, newest version, injection, out of scope, another user's document                                                                                                      |
+| Manual         | Browser       | every screen at desktop and phone width, light and dark, before each commit                                                                                                                                    |
 
 Not built yet: Playwright end-to-end tests and CI.

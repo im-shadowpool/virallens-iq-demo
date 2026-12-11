@@ -147,6 +147,21 @@ Goal: a landing page and app polish that make people stop scrolling.
 
 ---
 
+## Phase 8: Accounts, storage and richer answers
+
+**Status: done.** Built and checked in the browser at desktop and phone width; `pnpm eval` still 15/15.
+
+1. **Settings** (`/app/settings?tab=`): General (name, theme), Answers (language, length, tables and visuals, follow-ups, personal instructions), Storage, Account (sign-in methods, password, sessions, delete account), Privacy (what we store, delete all chats).
+2. **5 GB private cloud storage** per account, counting every version, enforced in the upload transaction. Meter in the sidebar, breakdown in Settings.
+3. **Delete my account**: password (or a fresh session for Google sign-in), storage objects first, then every row, then the user.
+4. **OCR** for scanned PDF pages and photos (PNG, JPEG, WebP), with page numbers kept for citations.
+5. **Notes**: short notes, one-page summary, study guide, visual summary, in any supported language; download as PDF (browser print) or Word.
+6. **Tables and infographics in answers**: Markdown tables for comparisons; stat tiles, bar charts, timelines and steps whose every figure is checked against a verified citation.
+7. **Research mode**: the grounded answer as before, plus a separate, labelled "Beyond your documents" section from web search with links. Only the question is searched.
+8. **Indian languages**: answers and notes in English, Hindi, Bengali, Telugu, Marathi, Tamil, Gujarati, Kannada, Malayalam, Punjabi or Odia; questions in those languages are translated to an English search query.
+
+---
+
 ## Accounts you'll need to create (free tiers)
 
 | Service                          | Used for                               | When                            |
