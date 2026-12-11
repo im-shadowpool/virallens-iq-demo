@@ -17,8 +17,11 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
-/** OpenAI text-embedding-3-small returns 1536 numbers per text. */
-export const EMBEDDING_DIMENSIONS = 1536;
+/**
+ * bge-small-en-v1.5 (local, default) returns 384 numbers per text. OpenAI text-embedding-3-*
+ * can be asked for 384 too (`dimensions`), so switching provider needs a re-embed, not a migration.
+ */
+export const EMBEDDING_DIMENSIONS = 384;
 
 const tsvector = customType<{ data: string }>({
   dataType: () => "tsvector",

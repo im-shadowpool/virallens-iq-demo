@@ -35,6 +35,7 @@ const schema = z
     OPENAI_FAST_MODEL: z.string().default("gpt-5.4-nano"),
     OPENAI_VISION_MODEL: z.string().default("gpt-5.4-mini"),
     OPENAI_EMBED_MODEL: z.string().default("text-embedding-3-small"),
+    EMBEDDINGS_PROVIDER: z.enum(["local", "openai"]).default("local"),
     AI_DAILY_TOKEN_BUDGET: z.coerce.number().int().positive().default(2_000_000),
   })
   .superRefine((env, ctx) => {

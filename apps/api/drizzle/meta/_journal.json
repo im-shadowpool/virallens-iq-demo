@@ -22,6 +22,20 @@
       "when": 1796992082287,
       "tag": "0002_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796997068433,
+      "tag": "0003_embedding_384",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796997101790,
+      "tag": "0004_app_role",
+      "breakpoints": true
     }
   ]
 }

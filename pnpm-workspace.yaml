@@ -5,3 +5,11 @@ packages:
 allowBuilds:
   sharp: true
   esbuild: true
+  onnxruntime-node: true
+  protobufjs: true
+
+minimumReleaseAgeExclude:
+  - "@aws-sdk/client-s3@3.1189.0"
+  - "@aws-sdk/middleware-sdk-s3@3.972.95"
+  - "@aws-sdk/s3-request-presigner@3.1189.0"
+  - resend@6.43.2
