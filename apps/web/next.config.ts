@@ -6,9 +6,14 @@ import type { NextConfig } from "next";
 const rootEnv = resolve(process.cwd(), "../../.env");
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+/**
+ * The web app is plain static files (served by Cloudflare): every page loads its data from the
+ * API in the browser, so no Next.js server is needed. Static export doesn't support Cache
+ * Components, Partial Prefetching, proxy.ts or dynamic routes, so none are used.
+ */
 const nextConfig: NextConfig = {
-  cacheComponents: true,
-  partialPrefetching: true,
+  output: "export",
+  images: { unoptimized: true },
   reactCompiler: true,
   transpilePackages: ["@viq/shared"],
   poweredByHeader: false,

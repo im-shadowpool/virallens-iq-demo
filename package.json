@@ -15,7 +15,9 @@
     "format": "biome check --write .",
     "db:generate": "pnpm --filter @viq/api db:generate",
     "db:migrate": "pnpm --filter @viq/api db:migrate",
-    "db:studio": "pnpm --filter @viq/api db:studio"
+    "db:studio": "pnpm --filter @viq/api db:studio",
+    "samples": "pnpm --filter @viq/api samples",
+    "eval": "pnpm --filter @viq/api eval"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

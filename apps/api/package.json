@@ -13,7 +13,9 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "samples": "tsx scripts/make-samples.ts",
-    "eval": "tsx scripts/eval.ts"
+    "eval": "tsx scripts/eval.ts",
+    "prefetch-model": "tsx scripts/prefetch-model.ts",
+    "migrate:prod": "node dist/db/migrate.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1189.0",

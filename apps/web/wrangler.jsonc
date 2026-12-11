@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // The web app is static files (next.config.ts: output "export"), served by Cloudflare
+  // as an assets-only Worker: no server code runs, so there's nothing to cold-start.
+  "name": "viralens-iq-web",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./out",
+    // /app/ask is served from out/app/ask.html
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "iq.devshadow.space", "custom_domain": true }]
+}

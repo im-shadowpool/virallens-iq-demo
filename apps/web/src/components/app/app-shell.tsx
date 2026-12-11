@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isPending && !error && !data) {
-      router.replace(`/sign-in?next=${encodeURIComponent(pathname)}`);
+      router.replace(`/sign-in?next=${encodeURIComponent(pathname + window.location.search)}`);
     }
   }, [isPending, error, data, router, pathname]);
 

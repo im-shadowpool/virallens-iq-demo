@@ -3,7 +3,10 @@ import { type ReactNode, Suspense } from "react";
 import { AppShell } from "@/components/app/app-shell";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export const metadata: Metadata = { title: "Library", robots: { index: false } };
+export const metadata: Metadata = {
+  title: { default: "Library", template: "%s · ViralLens IQ" },
+  robots: { index: false },
+};
 
 function ShellFallback() {
   return (

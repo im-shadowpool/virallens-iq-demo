@@ -6,7 +6,9 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "deploy": "node scripts/deploy.mjs",
+    "preview:static": "next build && wrangler dev"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
@@ -40,6 +42,7 @@
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "tailwindcss": "4.3.5",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "wrangler": "^4.173.0"
   }
 }

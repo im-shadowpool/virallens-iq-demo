@@ -30,6 +30,7 @@ export function useDocument(id: string) {
   return useQuery({
     queryKey: documentKeys.detail(id),
     queryFn: () => api<DocumentDetail>(`/api/documents/${id}`),
+    enabled: Boolean(id),
     refetchInterval: (q) => (q.state.data && isProcessing(q.state.data) ? 1500 : false),
   });
 }

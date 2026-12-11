@@ -160,7 +160,7 @@ export function LibraryView() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/app/documents/${doc.id}`}
+                      href={`/app/documents?id=${doc.id}`}
                       className="truncate font-medium underline-offset-4 hover:underline"
                     >
                       {doc.title}

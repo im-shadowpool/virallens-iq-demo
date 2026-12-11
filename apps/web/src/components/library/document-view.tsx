@@ -12,7 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import { PROCESSING_STATUSES } from "@viq/shared";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -56,14 +56,14 @@ function Section({
 }
 
 export function DocumentView() {
-  const { id } = useParams<{ id: string }>();
+  const id = useSearchParams().get("id") ?? "";
   const router = useRouter();
   const { data: doc, isPending, error, refetch } = useDocument(id);
   const retry = useRetryVersion();
   const uploads = useUploads();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  if (isPending) {
+  if (id && isPending) {
     return (
       <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8" aria-busy="true">
         <Skeleton className="h-10 w-72" />
@@ -73,7 +73,7 @@ export function DocumentView() {
     );
   }
   if (error || !doc) {
-    const missing = error && "status" in error && error.status === 404;
+    const missing = !id || (error && "status" in error && error.status === 404);
     return (
       <div className="mx-auto w-full max-w-5xl p-4 md:p-8">
         <Empty className="border">

@@ -201,7 +201,7 @@ export function SourcePanel({
             <ArrowSquareOutIcon /> Open original{passage.page ? ` at p. ${passage.page}` : ""}
           </Button>
           <Button variant="ghost" asChild>
-            <Link href={`/app/documents/${passage.documentId}`}>Document details</Link>
+            <Link href={`/app/documents?id=${passage.documentId}`}>Document details</Link>
           </Button>
         </div>
       ) : null}

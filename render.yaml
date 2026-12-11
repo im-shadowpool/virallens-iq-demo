@@ -1,0 +1,60 @@
+# Render Blueprint for the API (Dashboard → New → Blueprint → pick this repo).
+# Secrets are marked sync: false: Render asks for them once, they never live in the repo.
+services:
+  - type: web
+    name: viralens-iq-api
+    runtime: node
+    plan: free
+    region: singapore # same region as the Neon database (ap-southeast-1)
+    branch: main
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @viq/api build &&
+      pnpm --filter @viq/api prefetch-model &&
+      cd apps/api && pnpm migrate:prod
+    # NODE_ENV is set here, not under envVars: during the build it would make pnpm skip the
+    # dev dependencies the build needs (tsup, tsx).
+    startCommand: NODE_ENV=production node apps/api/dist/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: WEB_URL
+        value: https://iq.devshadow.space
+      - key: API_URL
+        value: https://api.iq.devshadow.space
+      - key: BETTER_AUTH_URL
+        value: https://api.iq.devshadow.space
+      - key: EMBEDDINGS_PROVIDER
+        value: local
+      - key: OPENAI_CHAT_MODEL
+        value: gpt-5.4-mini
+      - key: OPENAI_FAST_MODEL
+        value: gpt-5.4-nano
+      - key: AI_DAILY_TOKEN_BUDGET
+        value: "2000000"
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
