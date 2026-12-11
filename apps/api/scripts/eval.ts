@@ -367,7 +367,7 @@ async function main() {
       ...results.flatMap((r) => [`**${r.id}**: ${r.question}`, "", `> ${esc(r.answer)}`, ""]),
     ].join("\n");
     await writeFile(join(ROOT, "docs", "eval", "RESULTS.md"), md);
-    console.log("\n" + summary.map(([k, v]) => `${k}: ${v}`).join("\n"));
+    console.log(`\n${summary.map(([k, v]) => `${k}: ${v}`).join("\n")}`);
     console.log("\nWrote docs/eval/RESULTS.md");
     process.exitCode = results.every((r) => r.pass) ? 0 : 1;
   } finally {
