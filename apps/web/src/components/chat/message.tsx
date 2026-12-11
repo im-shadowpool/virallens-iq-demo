@@ -18,8 +18,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { VisualBlock } from "@/components/visuals/visual-block";
 import { cn } from "@/lib/utils";
-import { displayQuote, pageLabel } from "./citation-chip";
+import { CitationChip, displayQuote, pageLabel } from "./citation-chip";
+import { ResearchBlock } from "./research-block";
 import { RichText } from "./rich-text";
 import { DoneSteps } from "./thinking";
 import type { SourceSelection } from "./types";
@@ -27,7 +29,10 @@ import type { SourceSelection } from "./types";
 export function UserMessage({ content }: { content: string }) {
   return (
     <div className="flex justify-end animate-in fade-in-0 motion-reduce:animate-none">
-      <p className="max-w-[85%] rounded-3xl bg-muted px-4 py-2.5 whitespace-pre-wrap text-foreground">
+      <p
+        dir="auto"
+        className="max-w-[85%] rounded-3xl bg-muted px-4 py-2.5 whitespace-pre-wrap text-foreground"
+      >
         {content}
       </p>
     </div>
@@ -142,7 +147,10 @@ export function FollowUps({
 }
 
 function plainText(m: MessageView) {
-  return m.content
+  const research = m.research
+    ? `\n\nBeyond your documents (web):\n${m.research.text.replace(/\s*\[w\d+\]/g, "")}\n${m.research.sources.map((s, i) => `${i + 1}. ${s.url}`).join("\n")}`
+    : "";
+  return `${m.content}${research}`
     .replace(/\[\d+\]/g, "")
     .replace(/\*\*/g, "")
     .replace(/ +([.,;:])/g, "$1");
@@ -240,7 +248,9 @@ export function AssistantMessage({
             <MagnifyingGlassIcon weight="bold" className="size-3.5" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-medium">No answer, on purpose</p>
+            <p className="font-medium">
+              {message.mode === "research" ? "Not in your documents" : "No answer, on purpose"}
+            </p>
             <p className="mt-0.5 text-muted-foreground">{message.content}</p>
             {message.closest.length ? (
               <ul className="mt-3 grid min-w-0 grid-cols-1 gap-1">
@@ -274,6 +284,7 @@ export function AssistantMessage({
             ) : null}
           </div>
         </div>
+        {message.research ? <ResearchBlock research={message.research} /> : null}
       </div>
     );
   }
@@ -301,6 +312,23 @@ export function AssistantMessage({
           onCite={(c) => onSelect({ kind: "citation", messageId: message.id, citation: c })}
         />
       </div>
+      {message.visual ? (
+        <VisualBlock
+          className="mt-4"
+          visual={message.visual}
+          renderRef={(item) => {
+            const c = message.citations.find((x) => x.marker === item.marker);
+            return c ? (
+              <CitationChip
+                citation={c}
+                active={activeMarker === c.marker}
+                onSelect={() => onSelect({ kind: "citation", messageId: message.id, citation: c })}
+              />
+            ) : null;
+          }}
+        />
+      ) : null}
+      {message.research ? <ResearchBlock research={message.research} /> : null}
       <Actions
         message={message}
         sourcesOpen={sourcesOpen}

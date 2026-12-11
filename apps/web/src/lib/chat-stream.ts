@@ -1,4 +1,4 @@
-import { apiErrorSchema, type ChatEvent } from "@viq/shared";
+import { type AnswerMode, apiErrorSchema, type ChatEvent, type LanguageCode } from "@viq/shared";
 import { ApiError } from "./api";
 import { publicEnv } from "./public-env";
 
@@ -10,6 +10,7 @@ export async function streamQuestion(
   conversationId: string,
   question: string,
   onEvent: (event: ChatEvent) => void,
+  options: { mode?: AnswerMode; language?: LanguageCode } = {},
   signal?: AbortSignal,
 ) {
   let res: Response;
@@ -18,7 +19,7 @@ export async function streamQuestion(
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json", accept: "text/event-stream" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, ...options }),
       signal,
     });
   } catch {

@@ -30,9 +30,11 @@ export const Composer = forwardRef<
     placeholder?: string;
     /** Left side of the toolbar, e.g. the document scope. */
     tools?: ReactNode;
+    /** Right side, before the mic: answer mode and language. */
+    options?: ReactNode;
     autoFocus?: boolean;
   }
->(function Composer({ disabled, onSubmit, placeholder, tools, autoFocus }, ref) {
+>(function Composer({ disabled, onSubmit, placeholder, tools, options, autoFocus }, ref) {
   const [text, setText] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   const before = useRef("");
@@ -100,8 +102,9 @@ export const Composer = forwardRef<
         }}
         className="field-sizing-content block max-h-52 min-h-[3.25rem] w-full resize-none bg-transparent px-4 pt-4 pb-1 text-base outline-none placeholder:text-subtle-foreground"
       />
-      <div className="flex items-center gap-2 px-2.5 pb-2.5">
+      <div className="flex items-center gap-1 px-2.5 pb-2.5 sm:gap-2">
         <div className="min-w-0 flex-1">{tools}</div>
+        {options}
         {near ? (
           <span
             className={cn(

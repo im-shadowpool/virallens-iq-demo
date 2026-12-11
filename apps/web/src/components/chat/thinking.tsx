@@ -11,6 +11,7 @@ const LIVE: Record<ChatStage, string> = {
   ranking: "Picking the passages that answer it",
   writing: "Writing the answer",
   checking: "Checking every quote word for word",
+  researching: "Researching beyond your documents on the web",
 };
 
 function StepList({
@@ -52,7 +53,7 @@ function StepList({
  * Live progress while an answer is produced: one line whose text slides in from the left at
  * each stage (each stage is real work on the server). Click to see every step.
  */
-export function LiveSteps({ stage }: { stage: ChatStage | null }) {
+export function LiveSteps({ stage, research }: { stage: ChatStage | null; research?: boolean }) {
   const [open, setOpen] = useState(false);
   const at = stage ? CHAT_STAGES.indexOf(stage) : 0;
   const current = CHAT_STAGES[at] ?? "understanding";
@@ -80,7 +81,7 @@ export function LiveSteps({ stage }: { stage: ChatStage | null }) {
       </button>
       {open ? (
         <StepList
-          items={CHAT_STAGES.map((s, i) => ({
+          items={CHAT_STAGES.filter((s) => research || s !== "researching").map((s, i) => ({
             label: LIVE[s],
             state: i < at ? "done" : i === at ? "now" : "next",
           }))}

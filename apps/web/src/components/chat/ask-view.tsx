@@ -1,7 +1,7 @@
 "use client";
 
 import { FilesIcon, StackIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import type { ConversationScope, MessageView } from "@viq/shared";
+import type { AnswerMode, ConversationScope, LanguageCode, MessageView } from "@viq/shared";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -20,11 +20,13 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useSettings, useUpdateSettings } from "@/hooks/use-account";
 import { useAsk, useConversation, useDeleteConversation } from "@/hooks/use-chat";
 import { useDocuments } from "@/hooks/use-documents";
 import { useSpace } from "@/hooks/use-spaces";
 import { PAGE_WIDTH } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import { LanguagePicker, ModePicker } from "./answer-options";
 import { Composer, type ComposerHandle } from "./composer";
 import { AssistantMessage, FollowUps, UserMessage } from "./message";
 import { ScopePicker, scopeLabel } from "./scope-picker";
@@ -35,6 +37,22 @@ import { type SourceSelection, selectionKey } from "./types";
 
 /** A question handed over from another screen (a space's suggestions) to send on arrival. */
 export const AUTO_ASK_KEY = "viq:auto-ask";
+const MODE_KEY = "viq:answer-mode";
+
+/** Documents or research, remembered in this browser. */
+function useAnswerMode() {
+  const [mode, setMode] = useState<AnswerMode>("documents");
+  useEffect(() => {
+    if (localStorage.getItem(MODE_KEY) === "research") setMode("research");
+  }, []);
+  return [
+    mode,
+    (m: AnswerMode) => {
+      setMode(m);
+      localStorage.setItem(MODE_KEY, m);
+    },
+  ] as const;
+}
 
 function useWide() {
   const [wide, setWide] = useState(false);
@@ -77,6 +95,13 @@ export function AskView() {
   const spaceId = convo.data?.spaceId ?? (conversationId ? null : urlSpace);
   const space = useSpace(spaceId);
   const { ask, pending, failure, clearFailure } = useAsk();
+  const settings = useSettings();
+  const saveSettings = useUpdateSettings();
+  const [mode, setMode] = useAnswerMode();
+  const researchAvailable = settings.data?.capabilities.webResearch ?? false;
+  const effectiveMode: AnswerMode =
+    mode === "research" && researchAvailable ? "research" : "documents";
+  const language: LanguageCode = settings.data?.settings.language ?? "en";
   const del = useDeleteConversation();
 
   const messages = convo.data?.messages ?? [];
@@ -88,6 +113,8 @@ export function AskView() {
       scope,
       spaceId: conversationId ? null : urlSpace,
       question,
+      mode: effectiveMode,
+      language,
       onCreated: (id) => {
         setConversationId(id);
         // Shallow URL update so the chat is linkable without remounting this page.
@@ -160,6 +187,25 @@ export function AskView() {
       ref={composer}
       autoFocus={isNew}
       tools={tools}
+      options={
+        <>
+          <LanguagePicker
+            language={language}
+            disabled={settings.isPending}
+            onChange={(l) =>
+              saveSettings.mutate(
+                { language: l },
+                { onError: () => toast.error("Couldn't change the language. Try again.") },
+              )
+            }
+          />
+          <ModePicker
+            mode={effectiveMode}
+            onChange={setMode}
+            researchAvailable={researchAvailable}
+          />
+        </>
+      }
       disabled={Boolean(pending) || Boolean(notFound)}
       onSubmit={submit}
       placeholder={
@@ -313,7 +359,7 @@ export function AskView() {
                 {pending ? (
                   <>
                     <UserMessage content={pending.question} />
-                    <LiveSteps stage={pending.stage} />
+                    <LiveSteps stage={pending.stage} research={effectiveMode === "research"} />
                   </>
                 ) : null}
 
@@ -349,7 +395,9 @@ export function AskView() {
             <div className={cn(PAGE_WIDTH, "pb-3")}>
               {box}
               <p className="mt-2 text-center text-sm text-subtle-foreground">
-                Answers come only from your documents, and every quote is checked against them.
+                {effectiveMode === "research"
+                  ? "Research mode: the checked answer comes from your documents; web findings are shown separately."
+                  : "Answers come only from your documents, and every quote is checked against them."}
               </p>
             </div>
           </div>

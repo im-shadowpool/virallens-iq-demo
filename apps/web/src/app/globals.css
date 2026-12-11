@@ -250,3 +250,57 @@
     animation: none;
   }
 }
+
+/* Bars in answer visuals grow from the baseline once, so the comparison reads as a comparison. */
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@utility bar-grow {
+  transform-origin: left center;
+  animation: bar-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * Notes print as a clean document ("Download PDF" opens the print dialog). Only the element
+ * marked data-print-root is printed; the app frame, buttons and anything marked
+ * data-print-hide disappear. The browser shapes every script (Hindi, Telugu...) correctly.
+ */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+  [data-print-root] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    color: black;
+    background: white;
+  }
+  body:has([data-print-root]) * {
+    visibility: hidden;
+  }
+  body:has([data-print-root]) [data-print-root],
+  body:has([data-print-root]) [data-print-root] * {
+    visibility: visible;
+  }
+  [data-print-root] [data-print-hide] {
+    display: none !important;
+  }
+  [data-print-root] figure,
+  [data-print-root] section,
+  [data-print-root] li {
+    break-inside: avoid;
+  }
+  .bar-grow {
+    animation: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

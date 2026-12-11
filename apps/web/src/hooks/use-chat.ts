@@ -2,10 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  AnswerMode,
   ChatStage,
   ConversationDetail,
   ConversationScope,
   ConversationSummary,
+  LanguageCode,
   MessageView,
   SourcePassage,
 } from "@viq/shared";
@@ -79,6 +81,8 @@ export function useAsk() {
       /** Start the chat inside this space (new chats only). */
       spaceId?: string | null;
       question: string;
+      mode?: AnswerMode;
+      language?: LanguageCode;
       onCreated?: (id: string) => void;
     }) => {
       if (busy.current) return;
@@ -100,31 +104,40 @@ export function useAsk() {
         }
         const convoId = id;
         let finished = false;
-        await streamQuestion(convoId, opts.question, (event) => {
-          if (event.type === "status") setPending({ question: opts.question, stage: event.stage });
-          if (event.type === "done") {
-            finished = true;
-            const userMsg: MessageView = {
-              id: event.userMessageId,
-              role: "user",
-              content: opts.question,
-              outcome: null,
-              createdAt: event.message.createdAt,
-              citations: [],
-              closest: [],
-              followUps: [],
-              steps: null,
-            };
-            qc.setQueryData<ConversationDetail>(chatKeys.detail(convoId), (old) =>
-              old ? { ...old, messages: [...old.messages, userMsg, event.message] } : old,
-            );
-          }
-          if (event.type === "error") {
-            // The server saved this turn as an error message; show it from history.
-            finished = true;
-            void qc.invalidateQueries({ queryKey: chatKeys.detail(convoId) });
-          }
-        });
+        await streamQuestion(
+          convoId,
+          opts.question,
+          (event) => {
+            if (event.type === "status")
+              setPending({ question: opts.question, stage: event.stage });
+            if (event.type === "done") {
+              finished = true;
+              const userMsg: MessageView = {
+                id: event.userMessageId,
+                role: "user",
+                content: opts.question,
+                outcome: null,
+                createdAt: event.message.createdAt,
+                citations: [],
+                closest: [],
+                followUps: [],
+                steps: null,
+                visual: null,
+                research: null,
+                mode: opts.mode ?? "documents",
+              };
+              qc.setQueryData<ConversationDetail>(chatKeys.detail(convoId), (old) =>
+                old ? { ...old, messages: [...old.messages, userMsg, event.message] } : old,
+              );
+            }
+            if (event.type === "error") {
+              // The server saved this turn as an error message; show it from history.
+              finished = true;
+              void qc.invalidateQueries({ queryKey: chatKeys.detail(convoId) });
+            }
+          },
+          { mode: opts.mode, language: opts.language },
+        );
         if (!finished)
           setFailure({
             question: opts.question,

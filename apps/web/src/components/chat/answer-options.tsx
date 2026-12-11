@@ -1,0 +1,149 @@
+"use client";
+
+import {
+  CaretDownIcon,
+  CheckIcon,
+  FilesIcon,
+  GlobeHemisphereWestIcon,
+  TranslateIcon,
+} from "@phosphor-icons/react";
+import { type AnswerMode, LANGUAGES, type LanguageCode, nativeLanguageName } from "@viq/shared";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+
+const MODES: { value: AnswerMode; label: string; description: string; icon: typeof FilesIcon }[] = [
+  {
+    value: "documents",
+    label: "Documents",
+    description: "Only what your documents say. Every claim cited and checked.",
+    icon: FilesIcon,
+  },
+  {
+    value: "research",
+    label: "Research",
+    description:
+      "Your documents first, then the web for anything beyond them, kept separate with links.",
+    icon: GlobeHemisphereWestIcon,
+  },
+];
+
+/** Documents only, or documents plus a clearly separate web section. */
+export function ModePicker({
+  mode,
+  onChange,
+  researchAvailable,
+  disabled,
+}: {
+  mode: AnswerMode;
+  onChange: (m: AnswerMode) => void;
+  researchAvailable: boolean;
+  disabled?: boolean;
+}) {
+  const current = MODES.find((m) => m.value === mode) ?? MODES[0];
+  const Icon = current?.icon ?? FilesIcon;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          aria-label={`Answer mode: ${current?.label}`}
+          className={cn(
+            "h-9 gap-1.5 rounded-full px-2.5 text-base text-muted-foreground",
+            mode === "research" && "bg-primary-soft text-primary hover:bg-primary-soft",
+          )}
+        >
+          <Icon weight={mode === "research" ? "fill" : "regular"} />
+          <span className="hidden sm:inline">{current?.label}</span>
+          <CaretDownIcon className="size-3.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80">
+        <DropdownMenuLabel className="text-sm font-normal text-muted-foreground">
+          How should I answer?
+        </DropdownMenuLabel>
+        {MODES.map((m) => {
+          const off = m.value === "research" && !researchAvailable;
+          return (
+            <DropdownMenuItem
+              key={m.value}
+              disabled={off}
+              onSelect={() => onChange(m.value)}
+              className="items-start gap-3 py-2.5"
+            >
+              <m.icon className="mt-0.5 size-5 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{m.label}</span>
+                <span className="block text-sm text-muted-foreground">
+                  {off
+                    ? "Not available right now (today's web searches are used up)."
+                    : m.description}
+                </span>
+              </span>
+              {mode === m.value ? <CheckIcon className="mt-0.5 size-4 text-primary" /> : null}
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Which language answers are written in. Quotes stay in the document's own words. */
+export function LanguagePicker({
+  language,
+  onChange,
+  disabled,
+}: {
+  language: LanguageCode;
+  onChange: (l: LanguageCode) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          aria-label={`Answer language: ${nativeLanguageName(language)}`}
+          className="h-9 gap-1.5 rounded-full px-2.5 text-base text-muted-foreground"
+        >
+          <TranslateIcon />
+          <span className={language === "en" ? "hidden sm:inline" : undefined}>
+            {language === "en" ? "English" : nativeLanguageName(language)}
+          </span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-[22rem] w-60 overflow-y-auto">
+        <DropdownMenuLabel className="text-sm font-normal text-muted-foreground">
+          Answer in
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuRadioGroup value={language} onValueChange={(v) => onChange(v as LanguageCode)}>
+          {LANGUAGES.map((l) => (
+            <DropdownMenuRadioItem key={l.code} value={l.code} className="justify-between gap-3">
+              <span lang={l.code}>{l.native}</span>
+              {l.code !== "en" ? (
+                <span className="text-sm text-muted-foreground">{l.name}</span>
+              ) : null}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
