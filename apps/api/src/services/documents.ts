@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { ERROR_CODES, UPLOAD_LIMITS, type UploadResult } from "@viq/shared";
 import { withUser } from "../db/with-user";
 import { detectFileType } from "../ingest/detect";
+import { fetchLink } from "../ingest/fetch-link";
+import { htmlToMarkdown } from "../ingest/html-to-markdown";
 import { enqueueVersion } from "../jobs/runner";
 import { HttpError } from "../lib/errors";
 import { logger } from "../lib/logger";
@@ -115,6 +117,89 @@ export async function uploadDocuments(
     "upload handled",
   );
   return result;
+}
+
+const slug = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/[\s_-]+/g, "-")
+    .slice(0, 60)
+    .toLowerCase() || "web-page";
+
+/**
+ * Saves a web page (or a linked PDF or text file) as a document. The page is converted to
+ * Markdown once, stored like an upload, and processed by the same pipeline.
+ */
+export async function addLink(userId: string, rawUrl: string) {
+  const existing = await withUser(userId, (tx) => repo.countDocuments(tx, userId));
+  if (existing >= UPLOAD_LIMITS.maxDocumentsPerUser) {
+    throw new HttpError(
+      409,
+      ERROR_CODES.conflict,
+      `You've reached the limit of ${UPLOAD_LIMITS.maxDocumentsPerUser} documents. Delete one to add more.`,
+    );
+  }
+  const page = await fetchLink(rawUrl);
+  const host = new URL(page.url).hostname.replace(/^www\./, "");
+  let title = host;
+  let file: IncomingFile;
+  if (page.contentType === "application/pdf") {
+    title = titleFromFilename(
+      decodeURIComponent(new URL(page.url).pathname.split("/").pop() || host),
+    );
+    file = { originalname: `${slug(title)}.pdf`, buffer: page.bytes, size: page.bytes.length };
+  } else {
+    const text = page.bytes.toString("utf8");
+    let markdown = text;
+    if (page.contentType === "text/html" || page.contentType === "application/xhtml+xml") {
+      const converted = htmlToMarkdown(text, host);
+      title = converted.title;
+      markdown = converted.markdown;
+    }
+    if (markdown.replace(/\s+/g, "").length < 200) {
+      throw new HttpError(
+        422,
+        ERROR_CODES.badRequest,
+        "That page has almost no readable text (it may need JavaScript or a sign-in). Save it as a PDF and upload it instead.",
+      );
+    }
+    const buffer = Buffer.from(markdown, "utf8");
+    file = { originalname: `${slug(title)}.md`, buffer, size: buffer.length };
+  }
+
+  const documentId = randomUUID();
+  const prepared = await prepare(userId, documentId, file);
+  if ("reason" in prepared)
+    throw new HttpError(415, ERROR_CODES.unsupported, prepared.reason ?? "Unsupported");
+  const duplicate = await withUser(userId, (tx) =>
+    repo.findBySha(tx, userId, prepared.version.sha256),
+  );
+  if (duplicate) {
+    throw new HttpError(
+      409,
+      ERROR_CODES.conflict,
+      `You already saved this page as "${duplicate.title}".`,
+    );
+  }
+  await putObject(prepared.version.storageKey, prepared.bytes, prepared.version.mimeType);
+  try {
+    await withUser(userId, (tx) =>
+      repo.createDocumentWithVersion(tx, userId, {
+        documentId,
+        title: title.slice(0, 200) || host,
+        version: prepared.version,
+        sourceUrl: page.url,
+      }),
+    );
+  } catch (error) {
+    await deleteObjects([prepared.version.storageKey]).catch(() => undefined);
+    throw error;
+  }
+  enqueueVersion({ userId, versionId: prepared.version.id });
+  logger.info({ documentId, bytes: file.size }, "link saved");
+  return { documentId, versionId: prepared.version.id, title };
 }
 
 export async function uploadNewVersion(userId: string, documentId: string, file: IncomingFile) {

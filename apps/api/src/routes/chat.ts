@@ -6,6 +6,7 @@ import { withUser } from "../db/with-user";
 import { HttpError } from "../lib/errors";
 import { currentUser, requireUser } from "../middleware/require-user";
 import * as repo from "../repositories/chat";
+import { getSpaceRow } from "../repositories/spaces";
 import { ask } from "../services/chat";
 
 const askLimiter = rateLimit({
@@ -37,8 +38,12 @@ chatRouter.get("/conversations", async (req, res) => {
 
 chatRouter.post("/conversations", async (req, res) => {
   const { id: userId } = currentUser(req);
-  const { scope } = createConversationSchema.parse(req.body);
+  const { scope, spaceId } = createConversationSchema.parse(req.body);
   const convo = await withUser(userId, async (tx) => {
+    if (spaceId) {
+      if (!(await getSpaceRow(tx, userId, spaceId))) throw HttpError.notFound("Space");
+      return repo.createConversation(tx, userId, { type: "all" }, spaceId);
+    }
     if (scope.type === "documents") {
       const found = await repo.existingDocumentIds(tx, userId, scope.documentIds);
       if (found.length !== new Set(scope.documentIds).size) throw HttpError.notFound("Document");

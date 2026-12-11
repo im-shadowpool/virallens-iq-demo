@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { chunk, document, documentVersion } from "./documents";
+import { space } from "./spaces";
 
 export type ConversationScope = { type: "all" } | { type: "documents"; documentIds: string[] };
 
@@ -26,13 +27,18 @@ export const conversation = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     title: text().notNull().default("New chat"),
     scope: jsonb().$type<ConversationScope>().notNull().default({ type: "all" }),
+    /** Set when the chat belongs to a space: it searches the space's documents. */
+    spaceId: uuid().references(() => space.id, { onDelete: "cascade" }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [index("conversation_user_updated_idx").on(t.userId, t.updatedAt)],
+  (t) => [
+    index("conversation_user_updated_idx").on(t.userId, t.updatedAt),
+    index("conversation_space_idx").on(t.spaceId),
+  ],
 );
 
 export const message = pgTable(
@@ -50,6 +56,8 @@ export const message = pgTable(
     outcome: messageOutcome(),
     /** What retrieval did: counts, scores, timings. No document text. */
     trace: jsonb().$type<Record<string, unknown>>(),
+    /** Up to three next questions suggested with an answer. Wiped with the answer on delete. */
+    followUps: jsonb().$type<string[]>(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

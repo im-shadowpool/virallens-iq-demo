@@ -6,7 +6,11 @@ export const conversationScopeSchema = z.discriminatedUnion("type", [
 ]);
 export type ConversationScope = z.infer<typeof conversationScopeSchema>;
 
-export const createConversationSchema = z.object({ scope: conversationScopeSchema });
+export const createConversationSchema = z.object({
+  scope: conversationScopeSchema,
+  /** Start the chat inside a space: it then searches the space's documents. */
+  spaceId: z.uuid().optional(),
+});
 
 export const QUESTION_MAX = 2000;
 export const askSchema = z.object({ question: z.string().trim().min(1).max(QUESTION_MAX) });
@@ -38,6 +42,19 @@ export const sourceRefSchema = z.object({
 });
 export type SourceRef = z.infer<typeof sourceRefSchema>;
 
+export const messageStepsSchema = z.object({
+  /** The question was rewritten to stand alone (it followed up on earlier turns). */
+  rewritten: z.boolean(),
+  /** Passages found by search, and how many were relevant enough to use. */
+  searched: z.number().int(),
+  relevant: z.number().int(),
+  /** Quotes in the answer, and how many were found word for word. */
+  quotes: z.number().int(),
+  verified: z.number().int(),
+  ms: z.number().int(),
+});
+export type MessageSteps = z.infer<typeof messageStepsSchema>;
+
 export const messageViewSchema = z.object({
   id: z.uuid(),
   role: z.enum(["user", "assistant"]),
@@ -47,6 +64,10 @@ export const messageViewSchema = z.object({
   citations: z.array(citationViewSchema),
   /** For abstentions: the nearest passages we found, so the user can look for themselves. */
   closest: z.array(sourceRefSchema),
+  /** Up to three questions to ask next (answered messages only). */
+  followUps: z.array(z.string()),
+  /** What the pipeline did, for the expandable steps line. Counts and timings only. */
+  steps: messageStepsSchema.nullable(),
 });
 export type MessageView = z.infer<typeof messageViewSchema>;
 
@@ -54,6 +75,7 @@ export const conversationSummarySchema = z.object({
   id: z.uuid(),
   title: z.string(),
   scope: conversationScopeSchema,
+  spaceId: z.uuid().nullable(),
   updatedAt: z.iso.datetime(),
 });
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;

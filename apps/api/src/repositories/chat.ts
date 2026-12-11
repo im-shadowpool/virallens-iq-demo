@@ -2,12 +2,21 @@ import type {
   CitationView,
   ConversationScope,
   ConversationSummary,
+  MessageSteps,
   MessageView,
   SourcePassage,
   SourceRef,
 } from "@viq/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
-import { chunk, citation, conversation, document, documentVersion, message } from "../db/schema";
+import {
+  chunk,
+  citation,
+  conversation,
+  document,
+  documentVersion,
+  message,
+  spaceDocument,
+} from "../db/schema";
 import type { Tx } from "../db/with-user";
 
 type ConversationRow = typeof conversation.$inferSelect;
@@ -16,11 +25,17 @@ const toSummary = (c: ConversationRow): ConversationSummary => ({
   id: c.id,
   title: c.title,
   scope: c.scope,
+  spaceId: c.spaceId,
   updatedAt: c.updatedAt.toISOString(),
 });
 
-export async function createConversation(tx: Tx, userId: string, scope: ConversationScope) {
-  const [row] = await tx.insert(conversation).values({ userId, scope }).returning();
+export async function createConversation(
+  tx: Tx,
+  userId: string,
+  scope: ConversationScope,
+  spaceId: string | null = null,
+) {
+  const [row] = await tx.insert(conversation).values({ userId, scope, spaceId }).returning();
   if (!row) throw new Error("conversation insert returned nothing");
   return toSummary(row);
 }
@@ -68,6 +83,15 @@ export async function existingDocumentIds(tx: Tx, userId: string, ids: string[])
   return rows.map((r) => r.id);
 }
 
+/** The documents in a space (the space must belong to this user: RLS and the filter both check). */
+export async function spaceDocumentIds(tx: Tx, userId: string, spaceId: string) {
+  const rows = await tx
+    .select({ id: spaceDocument.documentId })
+    .from(spaceDocument)
+    .where(and(eq(spaceDocument.spaceId, spaceId), eq(spaceDocument.userId, userId)));
+  return rows.map((r) => r.id);
+}
+
 export async function countSearchableDocuments(tx: Tx, userId: string) {
   const rows = await tx
     .select({ id: document.id })
@@ -109,7 +133,7 @@ export async function insertMessage(
   userId: string,
   values: Pick<
     typeof message.$inferInsert,
-    "conversationId" | "role" | "content" | "outcome" | "trace"
+    "conversationId" | "role" | "content" | "outcome" | "trace" | "followUps"
   >,
 ) {
   const [row] = await tx
@@ -148,6 +172,23 @@ export async function sourceRefs(tx: Tx, userId: string, chunkIds: string[]): Pr
     const r = byId.get(id);
     return r ? [r] : [];
   });
+}
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 0);
+
+/** The steps line under an answer, rebuilt from the stored trace (counts and timings only). */
+function stepsFrom(trace: unknown): MessageSteps | null {
+  if (!trace || typeof trace !== "object" || !("candidates" in trace)) return null;
+  const t = trace as Record<string, unknown>;
+  const timings = (t.timings ?? {}) as Record<string, unknown>;
+  return {
+    rewritten: t.condensed === true,
+    searched: num(t.candidates),
+    relevant: num(t.selected),
+    quotes: num(t.citations),
+    verified: num(t.verified),
+    ms: num(timings.total),
+  };
 }
 
 function closestIds(trace: unknown): string[] {
@@ -238,6 +279,8 @@ export async function listMessages(
       createdAt: m.createdAt.toISOString(),
       citations: byMessage.get(m.id) ?? [],
       closest: await sourceRefs(tx, userId, ids),
+      followUps: m.outcome === "answered" ? (m.followUps ?? []) : [],
+      steps: m.role === "assistant" && m.outcome !== "error" ? stepsFrom(m.trace) : null,
     });
   }
   return out;

@@ -7,6 +7,7 @@ import { condenseQuestion } from "../rag/condense";
 import { type Graded, gradePassages } from "../rag/grade";
 import { hybridSearch } from "../rag/retrieve";
 import * as repo from "../repositories/chat";
+import { getSpaceRow } from "../repositories/spaces";
 import { embedQuery } from "./ai/embeddings";
 
 const CANDIDATES = 16;
@@ -20,6 +21,7 @@ export const ABSTAIN_TEXT = {
   noDocuments:
     "You don't have any processed documents yet. Upload one and ask again once it's ready.",
   scopeGone: "The documents this chat was about have been deleted, so there is nothing to search.",
+  emptySpace: "This space has no documents yet. Add some to it and ask again.",
   notFound:
     "I couldn't find an answer to this in your documents. The closest passages are below in case the answer is phrased differently there.",
   unverified:
@@ -48,8 +50,10 @@ export async function ask(userId: string, conversationId: string, question: stri
     if (!convo) throw HttpError.notFound("Conversation");
     const history = await repo.recentTurns(tx, userId, conversationId);
     const isFirst = (await repo.countMessages(tx, userId, conversationId)) === 0;
-    const scopeIds =
-      convo.scope.type === "documents"
+    const space = convo.spaceId ? await getSpaceRow(tx, userId, convo.spaceId) : null;
+    const scopeIds = space
+      ? await repo.spaceDocumentIds(tx, userId, space.id)
+      : convo.scope.type === "documents"
         ? await repo.existingDocumentIds(tx, userId, convo.scope.documentIds)
         : null;
     const searchable = await repo.countSearchableDocuments(tx, userId);
@@ -66,10 +70,17 @@ export async function ask(userId: string, conversationId: string, question: stri
       conversationId,
       isFirst ? titleFrom(question) : undefined,
     );
-    return { history, scopeIds, searchable, userMessageId: userMsg.id };
+    return {
+      history,
+      scopeIds,
+      searchable,
+      inSpace: Boolean(space),
+      instructions: space?.instructions ?? "",
+      userMessageId: userMsg.id,
+    };
   });
 
-  const trace: Record<string, unknown> = { scoped: setup.scopeIds !== null };
+  const trace: Record<string, unknown> = { scoped: setup.scopeIds !== null, space: setup.inSpace };
 
   const finish = async (
     outcome: "answered" | "abstained",
@@ -77,6 +88,7 @@ export async function ask(userId: string, conversationId: string, question: stri
     extra: {
       citations?: Awaited<ReturnType<typeof writeAnswer>>["citations"];
       closest?: Graded[];
+      followUps?: string[];
     } = {},
   ) => {
     timings.total = Date.now() - started;
@@ -89,6 +101,7 @@ export async function ask(userId: string, conversationId: string, question: stri
         content,
         outcome,
         trace,
+        followUps: extra.followUps?.length ? extra.followUps : null,
       });
       await repo.insertCitations(
         tx,
@@ -125,7 +138,10 @@ export async function ask(userId: string, conversationId: string, question: stri
   try {
     if (setup.searchable === 0) return await finish("abstained", ABSTAIN_TEXT.noDocuments);
     if (setup.scopeIds !== null && setup.scopeIds.length === 0)
-      return await finish("abstained", ABSTAIN_TEXT.scopeGone);
+      return await finish(
+        "abstained",
+        setup.inSpace ? ABSTAIN_TEXT.emptySpace : ABSTAIN_TEXT.scopeGone,
+      );
 
     stage("understanding");
     let t = Date.now();
@@ -165,11 +181,13 @@ export async function ask(userId: string, conversationId: string, question: stri
     const closest = ranked.slice(0, 3);
     const context = ranked.filter((g) => g.relevance >= MIN_RELEVANCE).slice(0, MAX_CONTEXT);
     trace.selected = context.length;
+    // Which documents the writer saw: deleting one of them also wipes this answer's follow-ups.
+    trace.contextDocumentIds = [...new Set(context.map((c) => c.documentId))];
     if (!context.length) return await finish("abstained", ABSTAIN_TEXT.notFound, { closest });
 
     stage("writing");
     t = Date.now();
-    const draft = await writeAnswer(query, context);
+    const draft = await writeAnswer(query, context, setup.instructions);
     lap("answer", t);
     trace.status = draft.status;
 
@@ -184,7 +202,10 @@ export async function ask(userId: string, conversationId: string, question: stri
     if (verified === 0 || verified / draft.citations.length < MIN_VERIFIED_SHARE)
       return await finish("abstained", ABSTAIN_TEXT.unverified, { closest });
 
-    await finish("answered", draft.text, { citations: draft.citations });
+    await finish("answered", draft.text, {
+      citations: draft.citations,
+      followUps: draft.followUps,
+    });
   } catch (error) {
     const known = error instanceof HttpError;
     logger.error(

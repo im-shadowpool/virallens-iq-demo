@@ -1,6 +1,6 @@
 import type { DocumentDetail, DocumentSummary, VersionSummary } from "@viq/shared";
-import { and, asc, count, desc, eq, inArray, max } from "drizzle-orm";
-import { citation, document, documentVersion, message } from "../db/schema";
+import { and, asc, count, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { citation, document, documentVersion, message, space, spaceDocument } from "../db/schema";
 import type { Tx } from "../db/with-user";
 
 type VersionRow = typeof documentVersion.$inferSelect;
@@ -39,6 +39,7 @@ function toSummary(doc: DocumentRow, versions: VersionRow[]): DocumentSummary | 
     latest: toVersionSummary(latest),
     versionCount: versions.length,
     documentType: current?.brief?.documentType ?? null,
+    sourceUrl: doc.sourceUrl,
   };
 }
 
@@ -126,9 +127,14 @@ type NewVersion = {
 export async function createDocumentWithVersion(
   tx: Tx,
   userId: string,
-  input: { documentId: string; title: string; version: NewVersion },
+  input: { documentId: string; title: string; version: NewVersion; sourceUrl?: string },
 ) {
-  await tx.insert(document).values({ id: input.documentId, userId, title: input.title });
+  await tx.insert(document).values({
+    id: input.documentId,
+    userId,
+    title: input.title,
+    sourceUrl: input.sourceUrl ?? null,
+  });
   await tx.insert(documentVersion).values({
     ...input.version,
     documentId: input.documentId,
@@ -209,8 +215,34 @@ export async function deleteDocumentRows(tx: Tx, userId: string, documentId: str
     .where(and(eq(citation.documentId, documentId), eq(citation.userId, userId)));
   await tx
     .update(message)
-    .set({ content: DELETED_ANSWER_TEXT })
+    .set({ content: DELETED_ANSWER_TEXT, followUps: null })
     .where(and(eq(message.userId, userId), inArray(message.id, citing)));
+  // Follow-up questions can echo any passage the writer saw, cited or not.
+  await tx
+    .update(message)
+    .set({ followUps: null })
+    .where(
+      and(
+        eq(message.userId, userId),
+        sql`${message.trace} -> 'contextDocumentIds' ? ${documentId}`,
+      ),
+    );
+  // Space starter questions are generated from document briefs, so drop any that could echo it.
+  await tx
+    .update(space)
+    .set({ suggestedQuestions: null, suggestionsKey: null })
+    .where(
+      and(
+        eq(space.userId, userId),
+        inArray(
+          space.id,
+          tx
+            .select({ id: spaceDocument.spaceId })
+            .from(spaceDocument)
+            .where(and(eq(spaceDocument.documentId, documentId), eq(spaceDocument.userId, userId))),
+        ),
+      ),
+    );
   // Unlink citations ourselves: left to the cascades, Postgres updates document_id while
   // version_id still points at a version deleted in the same statement, and the FK check fails.
   await tx

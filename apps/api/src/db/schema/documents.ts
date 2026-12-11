@@ -39,6 +39,8 @@ export const document = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     title: text().notNull(),
+    /** For documents saved from a web link: the address it was fetched from. */
+    sourceUrl: text(),
     /** Only this version is searchable. Moves when a newer version finishes processing. */
     currentVersionId: uuid().references((): AnyPgColumn => documentVersion.id, {
       onDelete: "set null",

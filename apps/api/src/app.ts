@@ -11,6 +11,7 @@ import { sameOriginWrites } from "./middleware/same-origin";
 import { chatRouter } from "./routes/chat";
 import { documentsRouter } from "./routes/documents";
 import { healthRouter } from "./routes/health";
+import { spacesRouter } from "./routes/spaces";
 
 export function createApp() {
   const app = express();
@@ -56,9 +57,10 @@ export function createApp() {
   app.use(express.json({ limit: "1mb" }));
 
   app.use(healthRouter);
-  app.use(["/api/documents", "/api/chat"], sameOriginWrites);
+  app.use(["/api/documents", "/api/chat", "/api/spaces"], sameOriginWrites);
   app.use("/api/documents", documentsRouter);
   app.use("/api/chat", chatRouter);
+  app.use("/api/spaces", spacesRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

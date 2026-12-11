@@ -81,6 +81,8 @@ export const documentSummarySchema = z.object({
   latest: versionSummarySchema,
   versionCount: z.number().int(),
   documentType: z.string().nullable(),
+  /** Set for documents saved from a web link. */
+  sourceUrl: z.string().nullable(),
 });
 export type DocumentSummary = z.infer<typeof documentSummarySchema>;
 

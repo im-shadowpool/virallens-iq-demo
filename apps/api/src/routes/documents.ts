@@ -1,4 +1,4 @@
-import { ERROR_CODES, renameDocumentSchema, UPLOAD_LIMITS } from "@viq/shared";
+import { addLinkSchema, ERROR_CODES, renameDocumentSchema, UPLOAD_LIMITS } from "@viq/shared";
 import { type NextFunction, type Request, type Response, Router } from "express";
 import rateLimit from "express-rate-limit";
 import multer from "multer";
@@ -8,7 +8,8 @@ import { enqueueVersion } from "../jobs/runner";
 import { HttpError } from "../lib/errors";
 import { currentUser, requireUser } from "../middleware/require-user";
 import * as repo from "../repositories/documents";
-import { deleteDocument, uploadDocuments, uploadNewVersion } from "../services/documents";
+import { changeSpaceDocuments, getSpaceRow } from "../repositories/spaces";
+import { addLink, deleteDocument, uploadDocuments, uploadNewVersion } from "../services/documents";
 import { signedDownloadUrl } from "../services/storage/r2";
 
 const upload = multer({
@@ -74,7 +75,51 @@ documentsRouter.post("/", uploadLimiter, handleUpload("files"), async (req, res)
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
   if (files.length === 0)
     throw new HttpError(400, ERROR_CODES.badRequest, "Choose at least one file.");
-  res.status(201).json(await uploadDocuments(userId, files));
+  const spaceId = await ownedSpace(userId, req.query.spaceId);
+  const result = await uploadDocuments(userId, files);
+  if (spaceId && result.accepted.length) {
+    const ids = result.accepted.map((a) => a.documentId);
+    await withUser(userId, (tx) => changeSpaceDocuments(tx, userId, spaceId, ids, []));
+  }
+  res.status(201).json(result);
+});
+
+/** An optional ?spaceId= (or body field) that must name one of this user's spaces. */
+async function ownedSpace(userId: string, raw: unknown) {
+  if (raw === undefined || raw === "") return null;
+  const id = z.uuid().parse(raw);
+  const found = await withUser(userId, (tx) => getSpaceRow(tx, userId, id));
+  if (!found) throw HttpError.notFound("Space");
+  return id;
+}
+
+const linkLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  keyGenerator: (req) => req.user?.id ?? "anon",
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (_req, _res, next) =>
+    next(new HttpError(429, ERROR_CODES.rateLimited, "Too many links. Please wait a few minutes.")),
+});
+
+documentsRouter.post("/links", linkLimiter, async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const parsed = addLinkSchema.safeParse(req.body);
+  if (!parsed.success)
+    throw new HttpError(
+      422,
+      ERROR_CODES.badRequest,
+      parsed.error.issues[0]?.message ?? "Enter a full web address.",
+    );
+  const { url, spaceId: rawSpace } = parsed.data;
+  const spaceId = await ownedSpace(userId, rawSpace);
+  const saved = await addLink(userId, url);
+  if (spaceId)
+    await withUser(userId, (tx) =>
+      changeSpaceDocuments(tx, userId, spaceId, [saved.documentId], []),
+    );
+  res.status(201).json(saved);
 });
 
 documentsRouter.get("/:id", async (req, res) => {
