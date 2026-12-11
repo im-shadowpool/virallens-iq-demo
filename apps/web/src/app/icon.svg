@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <title>ViralLens IQ</title>
+  <style>
+    .ink { stroke: #1f2330; }
+    @media (prefers-color-scheme: dark) { .ink { stroke: #eef0f5; } }
+  </style>
+  <circle class="ink" cx="14" cy="14" r="9.5" stroke-width="2.75"/>
+  <path class="ink" d="M21 21 27.25 27.25" stroke-width="3.25" stroke-linecap="round"/>
+  <g stroke-linecap="round" stroke-width="2">
+    <path class="ink" d="M9.5 10.5h9" opacity=".45"/>
+    <path d="M9.5 14h9" stroke="#2f5bea" stroke-width="2.6"/>
+    <path class="ink" d="M9.5 17.5h5.5" opacity=".45"/>
+  </g>
+</svg>

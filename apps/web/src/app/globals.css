@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+/*
+ * ViralLens IQ design tokens.
+ * One accent (Lens Blue) for interaction. "Highlight" is semantic only: it marks a cited passage,
+ * the way a highlighter marks a page. Neutrals are cool greys, never pure black or white.
+ * Theme: follows the system via light-dark(); [data-theme] on <html> forces one mode.
+ * Radius rule: controls (buttons, inputs) 10px, surfaces (cards, panels) 16px, chips are pills.
+ * Body text is 16px on every screen size. Labels may go to 12-14px only where needed.
+ * z-index scale: header 30, overlay 40, modal 50, toast 60.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  /* Each token is light-dark(light value, dark value); color-scheme picks one. */
+  color-scheme: light dark;
+  --bg: light-dark(oklch(0.985 0.002 250), oklch(0.165 0.008 262));
+  --surface: light-dark(oklch(0.997 0.001 250), oklch(0.195 0.009 262));
+  --surface-2: light-dark(oklch(0.962 0.004 250), oklch(0.235 0.01 262));
+  --line: light-dark(oklch(0.905 0.006 250), oklch(0.3 0.012 262));
+  --line-strong: light-dark(oklch(0.84 0.008 250), oklch(0.38 0.012 262));
+  --ink: light-dark(oklch(0.21 0.012 262), oklch(0.955 0.004 262));
+  --ink-2: light-dark(oklch(0.43 0.012 262), oklch(0.78 0.01 262));
+  --ink-3: light-dark(oklch(0.52 0.01 262), oklch(0.68 0.01 262));
+  --accent: light-dark(oklch(0.52 0.2 262), oklch(0.7 0.16 262));
+  --accent-hover: light-dark(oklch(0.47 0.2 262), oklch(0.76 0.14 262));
+  --accent-ink: light-dark(oklch(0.99 0.003 262), oklch(0.17 0.02 262));
+  --accent-soft: light-dark(oklch(0.95 0.028 262), oklch(0.28 0.06 262));
+  --highlight: light-dark(oklch(0.93 0.11 96), oklch(0.46 0.09 92));
+  --highlight-ink: light-dark(oklch(0.3 0.05 80), oklch(0.97 0.02 96));
+  --success: light-dark(oklch(0.52 0.13 155), oklch(0.72 0.14 155));
+  --warning: light-dark(oklch(0.6 0.14 70), oklch(0.78 0.13 75));
+  --danger: light-dark(oklch(0.54 0.19 25), oklch(0.7 0.17 25));
+  --shadow-color: light-dark(oklch(0.25 0.03 262), oklch(0.05 0.02 262));
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-highlight: var(--highlight);
+  --color-highlight-ink: var(--highlight-ink);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-control: 10px;
+  --radius-surface: 16px;
+
+  --shadow-soft:
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 6%, transparent),
+    0 8px 24px -12px color-mix(in oklch, var(--shadow-color) 18%, transparent);
+  --shadow-lift:
+    0 2px 4px color-mix(in oklch, var(--shadow-color) 6%, transparent),
+    0 24px 48px -20px color-mix(in oklch, var(--shadow-color) 28%, transparent);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1rem; /* 16px on every screen size */
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
