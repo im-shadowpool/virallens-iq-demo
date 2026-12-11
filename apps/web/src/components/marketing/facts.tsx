@@ -8,9 +8,9 @@ import { useRef } from "react";
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const FACTS = [
-  { value: 25, suffix: " MB", label: "per file" },
-  { value: 500, suffix: "", label: "pages per document" },
-  { value: 4, suffix: "", label: "formats: PDF, DOCX, TXT, MD" },
+  { value: 5, suffix: " GB", label: "of private cloud storage, free" },
+  { value: 500, suffix: "", label: "pages per document, scans included" },
+  { value: 11, suffix: "", label: "languages: English and 10 Indian" },
   { value: 100, suffix: "%", label: "of quotes checked against the file" },
 ];
 

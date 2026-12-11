@@ -1,5 +1,6 @@
 import {
   FileDocIcon,
+  FileImageIcon,
   FileMdIcon,
   FilePdfIcon,
   FileTxtIcon,
@@ -16,7 +17,9 @@ export function FileIcon({ mimeType, className }: { mimeType: string; className?
         ? FileDocIcon
         : mimeType === "text/markdown"
           ? FileMdIcon
-          : FileTxtIcon;
+          : mimeType.startsWith("image/")
+            ? FileImageIcon
+            : FileTxtIcon;
   return (
     <span
       className={cn(

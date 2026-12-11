@@ -1,7 +1,14 @@
 "use client";
 
 import { useGSAP } from "@gsap/react";
-import { ChatCircleDotsIcon, FileTextIcon } from "@phosphor-icons/react";
+import {
+  ChatCircleDotsIcon,
+  CloudCheckIcon,
+  FileTextIcon,
+  LockKeyIcon,
+  ScanIcon,
+  TranslateIcon,
+} from "@phosphor-icons/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Image from "next/image";
@@ -178,6 +185,91 @@ export function Features() {
           >
             The file, its text, its search index and the quotes in your chats are erased. Not
             hidden, erased.
+          </Card>
+
+          <Card
+            title="5 GB of private cloud storage"
+            className="md:col-span-2"
+            art={
+              <div className="mb-6 flex h-52 flex-col justify-center rounded-2xl border bg-muted/50 p-5">
+                <div className="flex items-center gap-2">
+                  <CloudCheckIcon weight="duotone" className="size-6 text-primary" />
+                  <span className="font-medium">Your private cloud</span>
+                  <LockKeyIcon className="ml-auto size-4 text-muted-foreground" />
+                </div>
+                <p className="mt-4 text-3xl font-semibold tracking-tight">
+                  1.2 GB{" "}
+                  <span className="text-base font-normal text-muted-foreground">of 5 GB</span>
+                </p>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-card">
+                  <div className="h-full w-[24%] rounded-full bg-primary" />
+                </div>
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Encrypted at rest · links expire in 5 minutes
+                </p>
+              </div>
+            }
+          >
+            Every account gets 5 GB, free. Every version you upload is kept and only you can open
+            it.
+          </Card>
+
+          <Card
+            title="Reads scans and photos"
+            className="md:col-span-2"
+            art={
+              <div className="relative mb-6 h-52 overflow-hidden rounded-2xl border bg-muted/50 p-5">
+                <div className="mx-auto h-full w-36 rotate-[-3deg] rounded-md bg-card p-3 shadow-[var(--shadow-soft)]">
+                  {["w-4/5", "w-full", "w-11/12", "w-3/5", "w-full", "w-4/5", "w-2/3"].map(
+                    (w, i) => (
+                      <div
+                        // biome-ignore lint/suspicious/noArrayIndexKey: decorative lines
+                        key={i}
+                        className={`mt-2 h-1.5 rounded-full bg-muted-foreground/25 first:mt-0 ${w}`}
+                      />
+                    ),
+                  )}
+                </div>
+                <span className="absolute right-4 bottom-4 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-3 py-1 text-sm font-medium text-primary">
+                  <ScanIcon className="size-4" /> Text found on 12 pages
+                </span>
+              </div>
+            }
+          >
+            Scanned PDFs and phone photos of documents are read with OCR, tables included, and keep
+            their page numbers for citations.
+          </Card>
+
+          <Card
+            title="Notes in your language"
+            className="md:col-span-2"
+            art={
+              <div className="mb-6 flex h-52 flex-col justify-center gap-3 rounded-2xl border bg-muted/50 p-5">
+                <span className="flex items-center gap-2 font-medium">
+                  <TranslateIcon weight="duotone" className="size-5 text-primary" /> Answer in
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {["English", "हिन्दी", "తెలుగు", "தமிழ்", "বাংলা", "ಕನ್ನಡ", "मराठी", "ગુજરાતી"].map(
+                    (l, i) => (
+                      <span
+                        key={l}
+                        className={
+                          i === 2
+                            ? "rounded-full bg-primary px-3 py-1 text-sm font-medium text-primary-foreground"
+                            : "rounded-full bg-card px-3 py-1 text-sm text-muted-foreground"
+                        }
+                      >
+                        {l}
+                      </span>
+                    ),
+                  )}
+                </div>
+                <p className="text-sm text-muted-foreground">+ Malayalam, Punjabi, Odia</p>
+              </div>
+            }
+          >
+            Answers, short notes, study guides and visual summaries in English or ten Indian
+            languages. Download as PDF or Word.
           </Card>
         </div>
       </div>

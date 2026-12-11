@@ -18,7 +18,10 @@ export function precheck(files: File[]) {
   for (const f of files) {
     const ext = f.name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? "";
     if (!EXTENSIONS.has(ext))
-      rejected.push({ filename: f.name, reason: "Only PDF, Word, text and Markdown files." });
+      rejected.push({
+        filename: f.name,
+        reason: "Only PDF, Word, text, Markdown and images (PNG, JPEG, WebP).",
+      });
     else if (f.size > UPLOAD_LIMITS.maxFileBytes)
       rejected.push({
         filename: f.name,

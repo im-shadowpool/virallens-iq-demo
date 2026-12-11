@@ -141,8 +141,8 @@ export function LibraryView() {
           </span>
           <span className="mt-5 text-xl font-semibold">Add your first document</span>
           <span className="mt-2 max-w-md text-muted-foreground">
-            Drop files anywhere on this page, or click to choose. PDF, Word, text or Markdown, up to
-            25 MB and 500 pages each.
+            Drop files anywhere on this page, or click to choose. PDF (scanned too), Word, text,
+            Markdown or a photo of a document, up to 25 MB and 500 pages each.
           </span>
         </button>
       ) : filtered.length === 0 ? (
