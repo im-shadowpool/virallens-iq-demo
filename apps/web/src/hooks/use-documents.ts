@@ -55,6 +55,7 @@ export function useUploadDocuments() {
     },
     onSettled: (_d, _e, vars) => {
       void qc.invalidateQueries({ queryKey: documentKeys.all });
+      void qc.invalidateQueries({ queryKey: ["storage"] });
       if (vars.spaceId) void qc.invalidateQueries({ queryKey: ["spaces"] });
     },
   });
@@ -80,7 +81,10 @@ export function useUploadVersion() {
         onProgress,
       );
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: documentKeys.all }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: documentKeys.all });
+      void qc.invalidateQueries({ queryKey: ["storage"] });
+    },
   });
 }
 
@@ -94,7 +98,13 @@ export function useDeleteDocument() {
       );
       qc.removeQueries({ queryKey: documentKeys.detail(id) });
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: documentKeys.all }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: documentKeys.all });
+      void qc.invalidateQueries({ queryKey: ["storage"] });
+      // Notes and chat answers built from it are gone or wiped too.
+      void qc.invalidateQueries({ queryKey: ["notes"] });
+      void qc.invalidateQueries({ queryKey: ["conversations"] });
+    },
   });
 }
 

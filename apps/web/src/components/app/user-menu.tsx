@@ -1,7 +1,8 @@
 "use client";
 
-import { CaretUpDownIcon, PaletteIcon, SignOutIcon } from "@phosphor-icons/react";
+import { CaretUpDownIcon, GearSixIcon, PaletteIcon, SignOutIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -63,6 +64,11 @@ export function UserMenu({ user }: { user: User }) {
               {user.email}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/app/settings">
+                <GearSixIcon /> Settings
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
                 <PaletteIcon /> Theme

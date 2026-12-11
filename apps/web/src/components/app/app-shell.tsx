@@ -9,7 +9,12 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { useSession } from "@/lib/auth-client";
 import { AppSidebar } from "./app-sidebar";
 
-const TITLES: Record<string, string> = { "/app": "Library", "/app/ask": "Ask" };
+const TITLES: Record<string, string> = {
+  "/app": "Library",
+  "/app/ask": "Ask",
+  "/app/settings": "Settings",
+  "/app/notes": "Notes",
+};
 
 function ConnectionError({ onRetry }: { onRetry: () => void }) {
   return (

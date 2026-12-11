@@ -31,7 +31,8 @@ export function overallProgress(v: Pick<VersionSummary, "status" | "progress">) 
 export function formatBytes(n: number) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  if (n < 1024 ** 3) return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  return `${Number((n / 1024 ** 3).toFixed(1))} GB`;
 }
 
 const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
