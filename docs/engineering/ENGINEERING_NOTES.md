@@ -92,17 +92,23 @@ erDiagram
   conversation ||--o{ message : contains
   message ||--o{ citation : cites
   chunk |o--o{ citation : "source (nullable after delete)"
+  user ||--o{ space : owns
+  space ||--o{ space_document : groups
+  document ||--o{ space_document : "in"
+  space |o--o{ conversation : "chats in"
 ```
 
 | Table                                        | Key columns                                                                                                                                                                               |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `user`, `session`, `account`, `verification` | Managed by Better Auth                                                                                                                                                                    |
-| `document`                                   | id, user_id, title, current_version_id, created_at                                                                                                                                        |
+| `document`                                   | id, user_id, title, current_version_id, source_url (saved web links), created_at                                                                                                          |
 | `document_version`                           | id, document_id, user_id, version_no, filename, mime, size_bytes, sha256, r2_key, status, stage_progress, error, page_count, brief (jsonb), created_at, superseded_at                     |
 | `chunk`                                      | id, user_id, document_id, version_id, ordinal, content, kind (`text`/`table`), section_path (text[]), page_start, page_end, token_count, embedding vector(1536), tsv tsvector (generated) |
-| `conversation`                               | id, user_id, title, scope (jsonb: `all` or a list of document ids), created_at                                                                                                            |
-| `message`                                    | id, conversation_id, user_id, role, content, outcome (`answered`/`abstained`/`error`), retrieval_trace (jsonb), created_at                                                                |
+| `conversation`                               | id, user_id, title, scope (jsonb: `all` or a list of document ids), space_id (nullable), created_at                                                                                       |
+| `message`                                    | id, conversation_id, user_id, role, content, outcome (`answered`/`abstained`/`error`), follow_ups (jsonb), retrieval_trace (jsonb), created_at                                            |
 | `citation`                                   | id, message_id, user_id, document_id, version_id, chunk_id (nullable), marker (n), quote, page                                                                                            |
+| `space`                                      | id, user_id, name, instructions, suggested_questions (jsonb), suggestions_key, created_at, updated_at                                                                                     |
+| `space_document`                             | space_id, document_id, user_id, added_at (deleting either side removes the row)                                                                                                           |
 | `ai_usage`                                   | day (UTC), tokens_in, tokens_out: powers the daily token budget                                                                                                                           |
 
 Every table has `user_id`, even when it could be found through a join. That makes Row Level Security policies simple and fast.
@@ -212,7 +218,9 @@ Also:
 - Chat: a small SSE reader over `fetch` (`lib/chat-stream.ts`); answers render a safe subset of Markdown (paragraphs, lists, bold) with citation chips, never HTML.
 - Source panel: the passage with the quote highlighted (rows for tables), version and page, and **Open original at p. N** (the PDF opens at that page). Side panel on wide screens, a sheet on phones.
 - Motion: GSAP on the homepage; CSS transitions in the app. Everything honours `prefers-reduced-motion`.
-- Typography: 16px body text everywhere, inputs, buttons and dialog descriptions included; labels may go to 12px.
+- Typography: 16px body text everywhere, inputs, buttons and dialog descriptions included; smaller text (labels, meta lines, chips) is 14px, never less.
+- Spaces: `/app/spaces` lists them, `/app/spaces?id=` shows one; a new chat in a space is `/app/ask?space=`. A suggested question is handed to the Ask page through `sessionStorage` and sent on arrival.
+- Live steps: one line that wipes in from the left as each stage starts, with a shimmer on the text. The wipe uses `left` and `clip-path`, not transform or opacity: Chrome stops painting a `background-clip: text` gradient inside a transformed or fading layer, which left the label invisible.
 
 ## 11. Testing (as built)
 

@@ -58,6 +58,14 @@ pnpm eval
 
 `pnpm test` includes tests that run against the real database (Row Level Security, deletion); `pnpm eval` asks 15 questions through the real pipeline and writes [docs/eval/RESULTS.md](docs/eval/RESULTS.md).
 
+## Beyond the brief
+
+- **Spaces.** Group documents and web pages under a name and your own instructions ("I'm a tenant; focus on money and deadlines"). The space suggests questions from its documents, and chats in it search only those documents. Instructions shape focus and tone; they can't loosen the evidence rules.
+- **Web links.** Paste a public page or PDF address and a copy of its text is saved as a document, with the address kept as its source. The server only fetches public addresses (private, loopback and cloud metadata ranges are refused, at every redirect) on ports 80 and 443, up to 10 MB.
+- **Fuller answers with follow-ups.** The first sentence answers the question in full, then up to three sentences of context from the same passages. Up to three follow-up questions sit under the answer, each one answerable from the passages already found.
+- **Quieter sources.** Citations are small numbered chips; hovering one shows the quote, and the full source list opens on click.
+- **Voice input.** The mic button uses the browser's own speech recognition, in the browser's language. Nothing is recorded by our server, but note that Chrome sends the audio to Google's speech service to turn it into text.
+
 ## How it works
 
 ```
@@ -85,7 +93,7 @@ pnpm eval
 1. **Rewrite.** A follow-up ("and in London?") becomes a standalone question using the last turns.
 2. **Search.** Vector search (meaning) and full-text search (exact terms, names, numbers) each return their top 30 among the user's current versions, merged with Reciprocal Rank Fusion. A chat can be limited to chosen documents.
 3. **Grade (gate 1).** The fast model grades the top 16 passages from 0 to 3. Only passages graded 2 or 3 ("states the answer" or "part of it") go forward, at most 6. None means no answer.
-4. **Write.** The answer model sees only those passages, fenced as untrusted data. Structured output forces every `[n]` to come with the passage number and a short quote copied exactly from it. It may also say "insufficient" (gate 2).
+4. **Write.** The answer model sees only those passages, fenced as untrusted data (and, in a space, the space's instructions, fenced too). Structured output forces every `[n]` to come with the passage number and a short quote copied exactly from it, plus up to three follow-up questions the passages can answer. It may also say "insufficient" (gate 2).
 5. **Verify (gate 3).** Each quote is searched for in its passage, ignoring only case, spacing, curly quotes and table pipes. Markers without a valid citation are removed and the rest renumbered. If fewer than half of the quotes verify, the answer is withheld.
 6. **Show.** The browser sees live stages over Server-Sent Events, then the checked answer. Clicking `[n]` opens the passage with the quote highlighted (table rows too) and a link to the original PDF at that page.
 
@@ -158,7 +166,8 @@ The declined questions include a near miss (the lease mentions fees and notice b
 - Sessions are HTTP-only, `SameSite=Lax` cookies; writes from other sites' origins are refused.
 - Rate limits on sign-in, sign-up, password reset, uploads and questions; a daily AI token budget.
 - Word files are checked for zip bombs before unpacking; PDFs are page-limited.
-- Logs carry ids, sizes and timings only. Questions, answers, passages and SQL parameters are never logged.
+- Logs carry ids, sizes and timings only. Questions, answers, passages, saved web addresses and SQL parameters are never logged.
+- Saving a web link can't be used to reach our own network: every address the name resolves to is checked against private and reserved ranges, the connection is pinned to the checked address, and each redirect is checked again.
 
 ## AI setup
 
