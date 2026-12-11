@@ -1,52 +1,88 @@
-import { ArrowRightIcon } from "@phosphor-icons/react/ssr";
+import { ArrowDownIcon, ArrowUpRightIcon } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AnimatedIcon } from "@/components/site/animated-icon";
 import { cn } from "@/lib/utils";
 
 /**
- * Homepage call-to-action. Pill shaped with an arrow chip and a light sweep on hover, so it reads
- * as the one thing to click. The dashboard keeps the plain shadcn Button.
+ * Homepage call to action. A pill whose label rolls to a fresh copy on hover while the arrow leaves
+ * through the corner and a new one arrives: it reads as "go", not as decoration. Pressing sinks it
+ * slightly. The dashboard keeps the plain shadcn Button.
  */
 export function CtaLink({
   href,
   children,
   variant = "primary",
+  size = "lg",
   className,
 }: {
   href: string;
-  children: ReactNode;
-  variant?: "primary" | "secondary";
+  children: string;
+  variant?: "primary" | "secondary" | "light";
+  size?: "md" | "lg";
   className?: string;
 }) {
-  if (variant === "secondary") {
-    return (
-      <Link
-        href={href}
+  const external = href.startsWith("#");
+  const tones = {
+    primary: "bg-indigo text-cream hover:bg-indigo-deep",
+    light: "bg-cream text-ink hover:bg-white",
+    secondary: "bg-transparent text-ink ring-1 ring-ink/18 ring-inset hover:bg-sheet",
+  };
+  const chip = {
+    primary: "bg-cream/16 text-cream",
+    light: "bg-indigo text-cream",
+    secondary: "bg-ink/6 text-ink",
+  };
+  const content: ReactNode = (
+    <>
+      <RollLabel>{children}</RollLabel>
+      <span
         className={cn(
-          "inline-flex h-12 items-center gap-2 rounded-full border bg-background/70 px-6 font-medium backdrop-blur transition-colors duration-200 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          className,
+          "grid place-items-center rounded-full transition-transform duration-300 ease-(--ease-expo) group-hover:scale-105",
+          size === "lg" ? "size-9" : "size-7",
+          chip[variant],
         )}
       >
-        {children}
-      </Link>
-    );
-  }
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "group relative inline-flex h-12 items-center gap-3 overflow-hidden rounded-full bg-primary pr-1.5 pl-6 font-semibold text-primary-foreground",
-        "shadow-[inset_0_1px_0_0_rgb(255_255_255/0.25),0_12px_32px_-12px_var(--primary)]",
-        "transition-[translate,box-shadow] duration-300 ease-(--ease-out-expo) hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.3),0_18px_40px_-12px_var(--primary)] active:translate-y-0",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        "before:absolute before:inset-y-0 before:-left-1/2 before:w-1/3 before:-skew-x-12 before:bg-white/20 before:blur-md before:transition-[left] before:duration-700 before:ease-(--ease-out-expo) hover:before:left-[120%]",
-        className,
-      )}
-    >
-      <span className="relative">{children}</span>
-      <span className="relative grid size-9 place-items-center rounded-full bg-white/15 transition-transform duration-300 ease-(--ease-out-expo) group-hover:translate-x-0.5">
-        <ArrowRightIcon weight="bold" className="size-4" />
+        <AnimatedIcon
+          icon={variant === "secondary" && external ? ArrowDownIcon : ArrowUpRightIcon}
+          motion={variant === "secondary" && external ? "drop" : "exit"}
+          size={size === "lg" ? 17 : 15}
+          weight="bold"
+        />
       </span>
+    </>
+  );
+  const classes = cn(
+    "group inline-flex shrink-0 items-center gap-3 rounded-full font-medium whitespace-nowrap transition-[background-color,transform] duration-300 ease-(--ease-expo) select-none active:scale-[0.97]",
+    "focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-indigo",
+    size === "lg" ? "h-12 pr-1.5 pl-6 text-base" : "h-10 pr-1.5 pl-4.5 text-base",
+    tones[variant],
+    className,
+  );
+  return external ? (
+    <a href={href} className={classes}>
+      {content}
+    </a>
+  ) : (
+    <Link href={href} className={classes}>
+      {content}
     </Link>
+  );
+}
+
+/** A label that rolls up to an identical copy on hover (the copy is hidden from screen readers). */
+export function RollLabel({ children, className }: { children: string; className?: string }) {
+  return (
+    <span className={cn("relative block overflow-hidden", className)}>
+      <span className="block transition-transform duration-500 ease-(--ease-expo) group-hover:-translate-y-full motion-reduce:group-hover:translate-y-0">
+        {children}
+      </span>
+      <span
+        aria-hidden
+        className="absolute inset-0 block translate-y-full transition-transform duration-500 ease-(--ease-expo) group-hover:translate-y-0 motion-reduce:hidden"
+      >
+        {children}
+      </span>
+    </span>
   );
 }
