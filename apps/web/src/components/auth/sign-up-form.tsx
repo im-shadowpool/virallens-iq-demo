@@ -11,7 +11,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { authErrorMessage, signUp } from "@/lib/auth-client";
-import { AuthHeading, OrDivider } from "./auth-heading";
+import { AuthHeading, FormAlert, OrDivider } from "./auth-heading";
 import { GoogleButton } from "./google-button";
 import { PasswordInput } from "./password-input";
 
@@ -96,11 +96,7 @@ export function SignUpForm() {
               </Field>
             )}
           />
-          {formError ? (
-            <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2.5 text-destructive">
-              {formError}
-            </p>
-          ) : null}
+          {formError ? <FormAlert>{formError}</FormAlert> : null}
           <Button type="submit" size="lg" className="w-full" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? <Spinner /> : null}
             Create account

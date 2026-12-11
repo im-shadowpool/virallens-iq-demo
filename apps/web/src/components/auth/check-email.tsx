@@ -41,7 +41,9 @@ export function CheckEmail() {
       <div className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary">
         <EnvelopeSimpleIcon size={28} weight="duotone" />
       </div>
-      <h1 className="mt-6 text-3xl font-semibold tracking-[-0.03em]">Check your email</h1>
+      <h1 className="mt-6 font-display text-[2rem] leading-[1.1] font-semibold tracking-[-0.035em]">
+        Check your email
+      </h1>
       <p className="mt-3 text-muted-foreground">
         We sent a confirmation link to{" "}
         {email ? <span className="font-medium text-foreground">{email}</span> : "your inbox"}. Open

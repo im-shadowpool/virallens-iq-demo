@@ -36,7 +36,9 @@ export function ForgotPasswordForm() {
     return (
       <div>
         <CheckCircleIcon size={40} weight="duotone" className="text-success" />
-        <h1 className="mt-5 text-3xl font-semibold tracking-[-0.03em]">Check your inbox</h1>
+        <h1 className="mt-5 font-display text-[2rem] leading-[1.1] font-semibold tracking-[-0.035em]">
+          Check your inbox
+        </h1>
         <p className="mt-3 text-muted-foreground">
           If an account exists for <span className="font-medium text-foreground">{sentTo}</span>, a
           reset link is on its way. It works once, for one hour.

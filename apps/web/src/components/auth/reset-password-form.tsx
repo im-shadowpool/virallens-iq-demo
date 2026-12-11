@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
-import { AuthHeading } from "./auth-heading";
+import { AuthHeading, FormAlert } from "./auth-heading";
 import { PasswordInput } from "./password-input";
 
 type Values = z.infer<typeof resetPasswordSchema>;
@@ -32,7 +32,9 @@ export function ResetPasswordForm() {
     return (
       <div>
         <WarningCircleIcon size={40} weight="duotone" className="text-warning" />
-        <h1 className="mt-5 text-3xl font-semibold tracking-[-0.03em]">This link has expired</h1>
+        <h1 className="mt-5 font-display text-[2rem] leading-[1.1] font-semibold tracking-[-0.035em]">
+          This link has expired
+        </h1>
         <p className="mt-3 text-muted-foreground">
           Reset links work once and only for an hour. Ask for a new one and use it straight away.
         </p>
@@ -97,11 +99,7 @@ export function ResetPasswordForm() {
               </Field>
             )}
           />
-          {formError ? (
-            <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2.5 text-destructive">
-              {formError}
-            </p>
-          ) : null}
+          {formError ? <FormAlert>{formError}</FormAlert> : null}
           <Button type="submit" size="lg" className="w-full" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting ? <Spinner /> : null}
             Update password
