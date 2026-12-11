@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 /**
  * The mark: a lens (the Q of IQ, its tail is the handle) held over a page, magnifying one
  * highlighted line. That is the product in one picture: find the exact passage, show it.
+ * Colours come from CSS variables with the dashboard's values as fallbacks, so the homepage and
+ * auth pages (`.site`) can draw it in ViralLens indigo with a coral marker.
  */
 export function LogoMark({ className, title }: { className?: string; title?: string }) {
   const id = useId();
@@ -24,8 +26,8 @@ export function LogoMark({ className, title }: { className?: string; title?: str
           y2="30"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0" stopColor="#5B82F5" />
-          <stop offset="1" stopColor="#2343C9" />
+          <stop offset="0" style={{ stopColor: "var(--logo-from, #5B82F5)" }} />
+          <stop offset="1" style={{ stopColor: "var(--logo-to, #2343C9)" }} />
         </linearGradient>
         <radialGradient id={`${id}-glass`} cx="12" cy="11" r="9" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.28" />
@@ -45,7 +47,14 @@ export function LogoMark({ className, title }: { className?: string; title?: str
       />
       <circle cx="14" cy="14" r="7.6" fill={`url(#${id}-glass)`} />
       <rect x="9.6" y="10.6" width="6.4" height="1.9" rx="0.95" fill="#FFFFFF" fillOpacity="0.6" />
-      <rect x="9.6" y="14.3" width="8.8" height="2.6" rx="1.3" fill="#F6E27A" />
+      <rect
+        x="9.6"
+        y="14.3"
+        width="8.8"
+        height="2.6"
+        rx="1.3"
+        style={{ fill: "var(--logo-mark, #F6E27A)" }}
+      />
       <circle cx="14" cy="14" r="7.6" fill="none" stroke="#FFFFFF" strokeWidth="2.4" />
       <path d="M19.6 19.6 L24.6 24.6" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
     </svg>

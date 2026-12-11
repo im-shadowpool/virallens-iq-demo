@@ -1,0 +1,559 @@
+/*
+ * Homepage and auth pages ("the site"). Scoped to `.site` so the dashboard keeps its own tokens,
+ * fonts and dark mode. Those routes are also forced to light in providers.tsx.
+ *
+ * World: a desk of paper. Cream ground, white-ish sheets, blue-black ink, ViralLens indigo as the
+ * pen (actions, [n] chips, boxes, the check seal). The coral marker only ever covers a cited
+ * passage. Violet, electric blue and coral together appear only as atmosphere (hero glow, footer).
+ *
+ * Radius: paper props 3-6px (they are illustrations), controls 10px, surfaces 16-18px, CTAs pills.
+ */
+
+@theme static {
+  --color-cream: #fff9ee;
+  --color-cream-deep: #f6ecda;
+  --color-sheet: #fffdf8;
+  --color-ink: #14112a;
+  --color-ink-soft: #57536b;
+  --color-indigo: #3201c6;
+  --color-indigo-deep: #24008f;
+  --color-indigo-soft: #ece3f3;
+  --color-violet: #7c2ae8;
+  --color-electric: #0000ff;
+  --color-coral: #fb6443;
+  --color-marker: #fdc2ae;
+  --color-night: #0c0a14;
+
+  --ease-paper: cubic-bezier(0.18, 0.82, 0.28, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Large, tall enough screens with motion allowed: where pinned scenes and the horizontal track
+   run. Everywhere else the same content is a plain vertical page. Mirrors MQ.stage in lib/motion. */
+@custom-variant stage (
+  @media (min-width: 1024px) and (min-height: 640px) and (prefers-reduced-motion: no-preference)
+);
+
+@theme inline {
+  --font-display: var(--font-bricolage), var(--font-geist-sans), ui-sans-serif, sans-serif;
+  --font-paper: var(--font-source-serif), ui-serif, Georgia, serif;
+}
+
+/* Lets the marker width animate in CSS (hero) and in GSAP (scrubbed sections). */
+@property --mark {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
+
+.site {
+  --background: #fff9ee;
+  --foreground: #14112a;
+  --card: #fffdf8;
+  --card-foreground: #14112a;
+  --popover: #fffdf8;
+  --popover-foreground: #14112a;
+  --primary: #3201c6;
+  --primary-foreground: #fff9ee;
+  --primary-soft: #ece3f3;
+  --secondary: #f6ecda;
+  --secondary-foreground: #14112a;
+  --muted: #f6ecda;
+  --muted-foreground: #57536b;
+  --subtle-foreground: #66627a;
+  --accent: #f3e8d6;
+  --accent-foreground: #14112a;
+  --destructive: #b42318;
+  --success: #17724a;
+  --warning: #9a5800;
+  --highlight: #fdc2ae;
+  --highlight-foreground: #14112a;
+  --border: rgb(20 17 42 / 0.12);
+  --input: rgb(20 17 42 / 0.24);
+  --ring: #3201c6;
+  --shadow-color: #2a1f5c;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.07 0 0 0 0 0.16 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --shadow-sheet:
+    0 1px 0 rgb(20 17 42 / 0.04), 0 2px 6px -2px rgb(42 31 92 / 0.1),
+    0 24px 48px -26px rgb(42 31 92 / 0.32);
+  --shadow-sheet-lift:
+    0 1px 0 rgb(20 17 42 / 0.04), 0 6px 14px -6px rgb(42 31 92 / 0.14),
+    0 40px 70px -30px rgb(42 31 92 / 0.38);
+
+  color-scheme: light;
+}
+
+/* Base look for the paper world. In the base layer, so utilities on the same element (the indigo
+   auth desk, cream text on dark panels, light focus rings) still win. */
+@layer base {
+  .site {
+    background-color: var(--background);
+    color: var(--foreground);
+    caret-color: var(--primary);
+  }
+  .site ::selection {
+    background: rgb(50 1 198 / 0.18);
+    color: #14112a;
+  }
+  .site :focus-visible {
+    outline-color: var(--ring);
+  }
+  .site a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+}
+
+html:has(.site) {
+  background-color: #fff9ee;
+  color-scheme: light;
+  scrollbar-color: rgb(20 17 42 / 0.32) #fff9ee;
+}
+html:has(.site) body {
+  background-color: #fff9ee;
+}
+
+/* ----- Paper props ----- */
+
+/* A sheet of paper: faint grain, crisp edge, a shadow tinted with ink. */
+@utility paper {
+  background-color: var(--color-sheet);
+  background-image: var(--grain);
+  border-radius: 4px;
+  box-shadow: var(--shadow-sheet);
+}
+
+/* Highlighter on a cited passage. Width runs off --mark so it can sweep. */
+@utility marker {
+  background-image: linear-gradient(
+    100deg,
+    rgb(253 194 174 / 0.4) 0%,
+    var(--highlight) 4%,
+    var(--highlight) 96%,
+    rgb(253 194 174 / 0.5) 100%
+  );
+  background-repeat: no-repeat;
+  background-size: var(--mark) 82%;
+  background-position: 0 60%;
+  border-radius: 0.18em;
+  padding-inline: 0.08em;
+  margin-inline: -0.08em;
+  color: var(--color-ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Greeked text: the lines of a page you are not meant to read. */
+@utility ink-line {
+  display: block;
+  height: 0.5rem;
+  border-radius: 999px;
+  background-color: rgb(20 17 42 / 0.1);
+}
+
+/* ----- Hero entrance (CSS, so it starts at first paint and never flickers on hydration) ----- */
+
+@keyframes site-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes site-deal {
+  from {
+    opacity: 0;
+    transform: translate(var(--deal-x, 0), 46px) rotate(var(--deal-r, 0deg));
+  }
+}
+@keyframes site-mark {
+  from {
+    --mark: 0%;
+  }
+}
+@keyframes site-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes site-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site [data-intro="rise"] {
+    animation: site-rise 0.9s var(--ease-expo) both;
+    animation-delay: calc(var(--i, 0) * 70ms + 60ms);
+  }
+  .site [data-intro="deal"] {
+    animation: site-deal 1.1s var(--ease-paper) both;
+    animation-delay: calc(var(--i, 0) * 110ms + 120ms);
+  }
+  .site [data-intro="mark"] {
+    animation: site-mark 0.9s var(--ease-out-quart) both;
+    animation-delay: 760ms;
+  }
+  .site [data-intro="pop"] {
+    animation: site-pop 0.5s var(--ease-expo) both;
+    animation-delay: calc(var(--i, 0) * 90ms + 1040ms);
+  }
+  .site [data-intro="draw"] {
+    stroke-dasharray: 1;
+    animation: site-draw 0.7s var(--ease-out-quart) both;
+    animation-delay: calc(var(--i, 0) * 90ms + 600ms);
+  }
+}
+
+/* ----- Animated Phosphor icons (see components/site/animated-icon.tsx) -----
+ * Hold presets ease into a pose while hovered and back on leave. Gesture presets play once and end
+ * at rest. The trigger is the nearest `.group` (a card, a button) or the icon's own wrapper.
+ */
+.ai {
+  display: inline-grid;
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 0;
+}
+.ai > svg {
+  grid-area: 1 / 1;
+  transition:
+    transform 0.42s var(--ease-expo),
+    opacity 0.2s ease-out;
+}
+.ai[data-split] > .ai-a {
+  clip-path: inset(0 0 calc(100% - var(--split)) 0);
+}
+.ai[data-split] > .ai-b {
+  clip-path: inset(var(--split) 0 0 0);
+}
+.ai[data-motion="fill"] > .ai-b,
+.ai[data-motion="exit"] > .ai-b {
+  opacity: 0;
+}
+.ai[data-motion="exit"] {
+  overflow: hidden;
+}
+.ai[data-motion="exit"] > .ai-b {
+  transform: translate(-110%, 110%);
+  opacity: 1;
+}
+.ai .ai-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.ai .ai-scan {
+  opacity: 0;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ai[data-motion="lift"]:is(:is(.group:hover, .group:focus-visible) *, :hover) > .ai-a {
+    transform: translateY(-16%);
+  }
+  .ai[data-motion="drop"]:is(:is(.group:hover, .group:focus-visible) *, :hover) > .ai-a {
+    transform: translateY(14%);
+  }
+  .ai[data-motion="lid"]:is(:is(.group:hover, .group:focus-visible) *, :hover) > .ai-a {
+    transform: rotate(-18deg) translateY(-3%);
+    transform-origin: 14% 26%;
+  }
+  .ai[data-motion="shackle"]:is(:is(.group:hover, .group:focus-visible) *, :hover) > .ai-a {
+    animation: ai-snap 0.62s var(--ease-expo);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="shackle"] > .ai-b {
+    animation: ai-thud 0.62s var(--ease-expo);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="fill"] > .ai-a {
+    opacity: 0;
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="fill"] > .ai-b {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="wiggle"] > .ai-a {
+    animation: ai-wiggle 0.6s ease-out;
+    transform-origin: 50% 20%;
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="sweep"] > .ai-a {
+    animation: ai-sweep 0.8s var(--ease-out-quart);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="spin"] > .ai-a {
+    animation: ai-spin 0.9s var(--ease-expo);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="blink"] > .ai-a {
+    animation: ai-blink 0.36s ease-in-out;
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="tilt"] > .ai-a {
+    transform: translateY(-10%) rotate(-8deg);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="pop"] > .ai-a {
+    animation: ai-pop 0.5s var(--ease-expo);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="exit"] > .ai-a {
+    transform: translate(110%, -110%);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="exit"] > .ai-b {
+    transform: translate(0, 0);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="draw"] .ai-check {
+    animation: ai-draw 0.5s 0.06s var(--ease-out-quart) both;
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="draw"] > .ai-a {
+    animation: ai-pop 0.5s var(--ease-expo);
+  }
+  :is(.group:hover, .group:focus-visible) .ai[data-motion="scan"] .ai-scan {
+    animation: ai-scan 0.85s var(--ease-out-quart);
+  }
+}
+
+@keyframes ai-snap {
+  0% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-14%);
+  }
+  62% {
+    transform: translateY(2%);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes ai-thud {
+  0%,
+  55% {
+    transform: translateY(0);
+  }
+  68% {
+    transform: translateY(4%);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes ai-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-12deg);
+  }
+  45% {
+    transform: rotate(9deg);
+  }
+  70% {
+    transform: rotate(-4deg);
+  }
+}
+@keyframes ai-sweep {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  30% {
+    transform: translate(-10%, -8%);
+  }
+  60% {
+    transform: translate(8%, -10%);
+  }
+}
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ai-blink {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes ai-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.18);
+  }
+}
+@keyframes ai-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ai-scan {
+  0% {
+    opacity: 1;
+    transform: translateY(-34%);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(34%);
+  }
+}
+
+/* ----- Scroll scenes ----- */
+
+/* Split lines get a mask; give descenders room so nothing is clipped. */
+.site .split-line {
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+/* While a sticky stack card is covered, it dims through an overlay (cheaper than a filter). */
+.site .dim-layer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #14112a;
+  opacity: var(--dim, 0);
+}
+
+/* The logo mark in the site's colours (components/brand/logo.tsx reads these). */
+.site {
+  --logo-from: #5b2bf0;
+  --logo-to: #3201c6;
+  --logo-mark: #fdc2ae;
+}
+
+@keyframes menu-in {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+/* The file track's rail: the label of the page you are on lights up. */
+:is(
+  [data-step="0"] [data-rail="0"],
+  [data-step="1"] [data-rail="1"],
+  [data-step="2"] [data-rail="2"],
+  [data-step="3"] [data-rail="3"],
+  [data-step="4"] [data-rail="4"],
+  [data-step="5"] [data-rail="5"]
+) {
+  color: var(--color-cream);
+}
+
+/* Stepped stages (answer scene): JS marks the stage data-live and the current frame data-active.
+   Without JS, on phones and under reduced motion, everything renders in its finished state. */
+@media (min-width: 1024px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+  [data-live] [data-frame] {
+    transition:
+      opacity 0.45s var(--ease-expo),
+      transform 0.8s var(--ease-expo),
+      visibility 0s linear 0.8s;
+  }
+  [data-live] [data-frame]:not([data-active]) {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+    visibility: hidden;
+  }
+  [data-live] [data-frame][data-active] {
+    transition-delay: 0.1s, 0.1s, 0s;
+  }
+  [data-live] [data-frame] [data-in] {
+    transition:
+      opacity 0.5s var(--ease-expo),
+      transform 0.7s var(--ease-expo);
+    transition-delay: calc(0.25s + var(--d, 0) * 0.08s);
+  }
+  [data-live] [data-frame]:not([data-active]) [data-in] {
+    opacity: 0;
+    transform: translateY(12px);
+    transition-delay: 0s;
+  }
+  [data-live] [data-frame] [data-bar] {
+    transform-origin: left center;
+    transition: transform 0.9s var(--ease-expo) calc(0.3s + var(--d, 0) * 0.08s);
+  }
+  [data-live] [data-frame]:not([data-active]) [data-bar] {
+    transform: scaleX(0);
+    transition-delay: 0s;
+  }
+  [data-live] [data-frame] [data-draw] {
+    stroke-dasharray: 1;
+    transition: stroke-dashoffset 0.6s var(--ease-expo) calc(0.45s + var(--d, 0) * 0.08s);
+  }
+  [data-live] [data-frame]:not([data-active]) [data-draw] {
+    stroke-dashoffset: 1;
+    transition-delay: 0s;
+  }
+  [data-live] [data-stepitem] {
+    transition: opacity 0.4s var(--ease-out-quart);
+  }
+  [data-live] [data-stepitem]:not([data-active]) {
+    opacity: 0.38;
+  }
+}
+
+/* Outputs: the label of the piece in view. */
+:is(
+  [data-output-on="0"] [data-output-label="0"],
+  [data-output-on="1"] [data-output-label="1"],
+  [data-output-on="2"] [data-output-label="2"],
+  [data-output-on="3"] [data-output-label="3"],
+  [data-output-on="4"] [data-output-label="4"]
+) {
+  color: var(--color-indigo);
+  & > span {
+    width: 2.5rem;
+  }
+}
+
+/* Auth forms: 48px controls with a 10px radius on the cream sheet. Scoped here so the shared
+   shadcn components (and the dashboard that uses them) stay as they are. */
+.auth-sheet {
+  & [data-slot="input"],
+  & [data-slot="input-group"] {
+    height: 3rem;
+    border-radius: 10px;
+    background-color: var(--color-sheet);
+    border-color: rgb(20 17 42 / 0.18);
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+  & [data-slot="input"] {
+    padding-inline: 0.875rem;
+  }
+  & [data-slot="input-group"] [data-slot="input-group-control"] {
+    padding-inline-start: 0.875rem;
+  }
+  & [data-slot="input"]:hover,
+  & [data-slot="input-group"]:hover {
+    border-color: rgb(20 17 42 / 0.32);
+  }
+  & [data-slot="button"]:is([data-size="lg"], [data-size="default"]) {
+    height: 3rem;
+    border-radius: 10px;
+    font-size: 1rem;
+  }
+  & [data-slot="button"][data-variant="outline"] {
+    background-color: var(--color-sheet);
+  }
+  & [data-slot="button"]:is([data-size="lg"], [data-size="default"]):active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  & [data-slot="field-label"] {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+}
