@@ -177,6 +177,8 @@ export async function ask(userId: string, conversationId: string, question: stri
     const verified = draft.citations.filter((c) => c.verified).length;
     trace.citations = draft.citations.length;
     trace.verified = verified;
+    trace.repointed = draft.citations.filter((c) => c.repointed).length;
+    trace.failures = draft.citations.flatMap((c) => (c.failure ? [c.failure] : []));
     if (draft.status === "insufficient")
       return await finish("abstained", ABSTAIN_TEXT.notFound, { closest });
     if (verified === 0 || verified / draft.citations.length < MIN_VERIFIED_SHARE)

@@ -5,17 +5,19 @@
  * abstention. This is what makes "answers show their sources" checkable, not just claimed.
  */
 
-/** Lowercase, unify quotes/dashes, drop table pipes and markdown emphasis, collapse spaces. */
+/** Lowercase, drop quote marks, unify dashes, drop table pipes and markdown emphasis, collapse spaces. */
 export function normalizeForMatch(text: string): string {
-  return text
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'")
-    .replace(/[\u201C\u201D\u201E\u201F\u2033]/g, '"')
-    .replace(/[\u2010-\u2015\u2212]/g, "-")
-    .replace(/[|*_`]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    text
+      .normalize("NFKC")
+      .toLowerCase()
+      // Apostrophes and quote marks carry no facts and models add or drop them ("30 days' notice").
+      .replace(/['"\u2018\u2019\u201A\u201B\u2032\u201C\u201D\u201E\u201F\u2033]/g, "")
+      .replace(/[\u2010-\u2015\u2212]/g, "-")
+      .replace(/[|*_`]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 const MIN_QUOTE_CHARS = 8;
@@ -28,7 +30,7 @@ export function quoteInPassage(quote: string, passage: string): boolean {
   const hay = normalizeForMatch(passage);
   const pieces = quote
     .split(/\.{3}|\u2026/)
-    .map((p) => normalizeForMatch(p).replace(/^["'\s]+|["'\s]+$/g, ""))
+    .map((p) => normalizeForMatch(p).trim())
     .filter((p) => p.length > 0);
   if (!pieces.length) return false;
   if (pieces.reduce((n, p) => n + p.length, 0) < MIN_QUOTE_CHARS) return false;
@@ -42,7 +44,34 @@ export function quoteInPassage(quote: string, passage: string): boolean {
 }
 
 export type DraftCitation = { marker: number; passage: number; quote: string };
-export type CheckedCitation = DraftCitation & { verified: boolean };
+export type CheckedCitation = DraftCitation & {
+  verified: boolean;
+  /** Why an unverified quote failed, for the trace (never the text itself). */
+  failure?: "punctuation" | "not-found";
+  /** The quote was in a different passage than the one the model numbered; we corrected it. */
+  repointed?: boolean;
+};
+
+const lettersAndDigits = (s: string) => normalizeForMatch(s).replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** Checks the cited passage, then the others: a quote found in exactly one other passage is re-pointed there. */
+function check(
+  c: DraftCitation,
+  passageText: (passage: number) => string | undefined,
+  passageCount: number,
+): Omit<CheckedCitation, "marker"> {
+  if (quoteInPassage(c.quote, passageText(c.passage) ?? "")) return { ...c, verified: true };
+  const elsewhere: number[] = [];
+  for (let n = 1; n <= passageCount; n++) {
+    if (n !== c.passage && quoteInPassage(c.quote, passageText(n) ?? "")) elsewhere.push(n);
+  }
+  if (elsewhere.length === 1)
+    return { ...c, passage: elsewhere[0] as number, verified: true, repointed: true };
+  const q = lettersAndDigits(c.quote);
+  const punctuationOnly =
+    q.length >= 8 && lettersAndDigits(passageText(c.passage) ?? "").includes(q);
+  return { ...c, verified: false, failure: punctuationOnly ? "punctuation" : "not-found" };
+}
 
 /**
  * Makes markers and citations agree:
@@ -54,6 +83,7 @@ export function reconcileCitations(
   answer: string,
   citations: DraftCitation[],
   passageText: (passage: number) => string | undefined,
+  passageCount: number,
 ): { text: string; citations: CheckedCitation[] } {
   const byMarker = new Map<number, DraftCitation>();
   for (const c of citations) {
@@ -74,8 +104,7 @@ export function reconcileCitations(
         if (next === undefined) {
           next = ordered.length + 1;
           renumber.set(old, next);
-          const passage = passageText(c.passage) ?? "";
-          ordered.push({ ...c, marker: next, verified: quoteInPassage(c.quote, passage) });
+          ordered.push({ ...check(c, passageText, passageCount), marker: next });
         }
         out.push(`[${next}]`);
       }

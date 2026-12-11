@@ -72,7 +72,7 @@ export async function writeAnswer(question: string, passages: Graded[]): Promise
     const p = passages[n - 1];
     return p ? `${p.heading ?? ""}\n${p.content}` : undefined;
   };
-  const checked = reconcileCitations(out.answer, out.citations, textOf);
+  const checked = reconcileCitations(out.answer, out.citations, textOf, passages.length);
   return {
     status: out.status,
     text: checked.text,

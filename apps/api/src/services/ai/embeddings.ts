@@ -16,7 +16,13 @@ function extractor(): Promise<FeatureExtractionPipeline> {
   loading ??= (async () => {
     const started = Date.now();
     const { pipeline } = await import("@huggingface/transformers");
-    const pipe = await pipeline("feature-extraction", MODEL, { dtype: "q8" });
+    const pipe = await pipeline("feature-extraction", MODEL, {
+      dtype: "q8",
+      // ONNX Runtime's memory arena keeps every buffer it ever grew to: embedding 320 passages
+      // peaked at 680 MB with it, about 300 MB without (and ~45% slower). The API must fit in
+      // 512 MB on the free host, so memory wins.
+      session_options: { enableCpuMemArena: false, enableMemPattern: false },
+    });
     logger.info({ ms: Date.now() - started, model: MODEL }, "embedding model loaded");
     return pipe;
   })().catch((error: unknown) => {
@@ -32,6 +38,7 @@ async function embed(texts: string[]): Promise<number[][]> {
   for (let i = 0; i < texts.length; i += BATCH) {
     const tensor = await pipe(texts.slice(i, i + BATCH), { pooling: "cls", normalize: true });
     out.push(...(tensor.tolist() as number[][]));
+    tensor.dispose();
     // Let the event loop breathe between batches so HTTP requests stay responsive.
     await new Promise((r) => setImmediate(r));
   }

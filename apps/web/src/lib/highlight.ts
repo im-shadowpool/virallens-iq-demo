@@ -5,8 +5,8 @@
  */
 function normalizeChar(ch: string): string {
   const c = ch.normalize("NFKC").toLowerCase();
-  if (/[\u2018\u2019\u201A\u201B\u2032]/.test(c)) return "'";
-  if (/[\u201C\u201D\u201E\u201F\u2033]/.test(c)) return '"';
+  // Same rules as the server's check (apps/api/src/rag/verify.ts): quote marks are ignored.
+  if (/['"\u2018\u2019\u201A\u201B\u2032\u201C\u201D\u201E\u201F\u2033]/.test(c)) return "";
   if (/[\u2010-\u2015\u2212]/.test(c)) return "-";
   if (/[|*_`\s]/.test(c)) return " ";
   return c;
@@ -34,7 +34,7 @@ export function findQuoteRanges(passage: string, quote: string): Range[] {
   const { out, map } = normalizeWithMap(passage);
   const pieces = quote
     .split(/\.{3}|\u2026/)
-    .map((p) => normalize(p).replace(/^["'\s]+|["'\s]+$/g, ""))
+    .map((p) => normalize(p))
     .filter(Boolean);
   const ranges: Range[] = [];
   let from = 0;

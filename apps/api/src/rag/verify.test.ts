@@ -9,10 +9,14 @@ describe("quoteInPassage", () => {
     expect(quoteInPassage("a late fee of $75 per day applies", passage)).toBe(true);
     expect(quoteInPassage("A LATE   FEE of $75\nper day", passage)).toBe(true);
     expect(quoteInPassage("\u201Ccapped at $600 per month\u201D", passage)).toBe(true);
+    expect(quoteInPassage("the fifth business day's rent", "the fifth business days rent")).toBe(
+      true,
+    );
   });
 
   it("rejects paraphrases and changed numbers", () => {
     expect(quoteInPassage("a late fee of $50 per day applies", passage)).toBe(false);
+    expect(quoteInPassage("capped at $6.00 per month", passage)).toBe(false);
     expect(quoteInPassage("late fees are capped monthly", passage)).toBe(false);
   });
 
@@ -43,6 +47,7 @@ describe("reconcileCitations", () => {
     2: "Pets are allowed with a $300 pet deposit.",
   };
   const text = (n: number) => passages[n];
+  const N = 2;
 
   it("renumbers in reading order and verifies each quote", () => {
     const res = reconcileCitations(
@@ -52,6 +57,7 @@ describe("reconcileCitations", () => {
         { marker: 7, passage: 2, quote: "a $300 pet deposit" },
       ],
       text,
+      N,
     );
     expect(res.text).toBe("A pet deposit is $300 [1]. The main deposit is $3,600 [2].");
     expect(res.citations.map((c) => [c.marker, c.passage, c.verified])).toEqual([
@@ -68,6 +74,7 @@ describe("reconcileCitations", () => {
         { marker: 2, passage: 2, quote: "a $300 pet deposit" },
       ],
       text,
+      N,
     );
     expect(res.text).toBe("Deposit is $3,600 [1].");
     expect(res.citations).toHaveLength(1);
@@ -78,9 +85,33 @@ describe("reconcileCitations", () => {
       "Made up [1].",
       [{ marker: 1, passage: 5, quote: "x".repeat(20) }],
       text,
+      N,
     );
     expect(res.text).toBe("Made up.");
     expect(res.citations).toHaveLength(0);
+  });
+
+  it("re-points a quote the model filed under the wrong passage, and still verifies it", () => {
+    const res = reconcileCitations(
+      "Pet deposit is $300 [1].",
+      [{ marker: 1, passage: 1, quote: "a $300 pet deposit" }],
+      text,
+      N,
+    );
+    expect(res.citations[0]).toMatchObject({ passage: 2, verified: true, repointed: true });
+  });
+
+  it("tells apart a punctuation slip from a quote that isn't there", () => {
+    const res = reconcileCitations(
+      "x [1] y [2]",
+      [
+        { marker: 1, passage: 1, quote: "deposit is $3600, returned" },
+        { marker: 2, passage: 1, quote: "the deposit is refundable" },
+      ],
+      text,
+      N,
+    );
+    expect(res.citations.map((c) => c.failure)).toEqual(["punctuation", "not-found"]);
   });
 
   it("splits grouped markers and flags a quote that is not in its passage", () => {
@@ -91,6 +122,7 @@ describe("reconcileCitations", () => {
         { marker: 2, passage: 2, quote: "pets cost $500 extra" },
       ],
       text,
+      N,
     );
     expect(res.text).toBe("Both deposits apply [1][2].");
     expect(res.citations.map((c) => c.verified)).toEqual([true, false]);
