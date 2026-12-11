@@ -53,12 +53,12 @@ So the free 10,000/day is about **50 questions and 4–5 new documents per day**
 
 No Cloudflare Workers AI and no Groq. Everything AI goes through your OpenAI account, using the models OpenAI gives free daily tokens for. This is a test project, not a public product, so you're accepting the data-sharing trade-off below.
 
-| Job                                          | Model (set in `.env`, easy to change)           | Free daily group                                                                                                        |
-| -------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Writing answers                              | `OPENAI_CHAT_MODEL` (default `gpt-5.4-mini`)    | Small-model group                                                                                                       |
-| Question rewrite, reranking, document briefs | `OPENAI_FAST_MODEL` (default `gpt-5.4-nano`)    | Small-model group                                                                                                       |
-| Tables and scanned pages (vision)            | `OPENAI_VISION_MODEL` (default `gpt-5.4-mini`)  | Small-model group                                                                                                       |
-| Embeddings                                   | `OPENAI_EMBED_MODEL` = `text-embedding-3-small` | **Not in the free list.** Billed from your balance at about $0.02 per million tokens: a 100-page PDF costs about $0.001 |
+| Job                                          | Model (set in `.env`, easy to change)                                                                                 | Free daily group                                                                        |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Writing answers                              | `OPENAI_CHAT_MODEL` (default `gpt-5.4-mini`)                                                                          | Small-model group                                                                       |
+| Question rewrite, reranking, document briefs | `OPENAI_FAST_MODEL` (default `gpt-5.4-nano`)                                                                          | Small-model group                                                                       |
+| Tables and scanned pages (vision)            | `OPENAI_VISION_MODEL` (default `gpt-5.4-mini`)                                                                        | Small-model group                                                                       |
+| Embeddings                                   | **Local `bge-small-en-v1.5`** inside the API (update 2026-12-11: the OpenAI project returns 403 for embedding models) | Free. `EMBEDDINGS_PROVIDER=openai` switches back if you enable `text-embedding-3-small` |
 
 You'll paste the exact free model names you have; the defaults above are placeholders until then.
 
