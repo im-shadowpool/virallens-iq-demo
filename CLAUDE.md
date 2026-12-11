@@ -28,7 +28,7 @@ Chat-with-your-documents (RAG) app. Users sign up, upload documents, ask questio
 
 - TypeScript strict, no `any`. Zod at every boundary (HTTP input, env, LLM structured output).
 - Errors: throw `HttpError`; the handler returns `{ error: { code, message } }`.
-- UI: body text 16px on all screens (inputs and buttons too); labels ≥ 12px only where needed. One accent colour (`accent`); `highlight` only marks cited passages. Radius: controls 10px, surfaces 16px. Icons from `@phosphor-icons/react` only. Every animation honours `prefers-reduced-motion` and has a reason to exist. No em-dashes in UI copy.
+- UI: body text 16px on all screens (inputs and buttons too); labels ≥ 12px only where needed. One accent colour (`accent`); `highlight` only marks cited passages. Radius: controls 10px, surfaces 16-18px; homepage CTAs are pills (`CtaLink`), dashboard buttons are the plain shadcn `Button`. Icons from `@phosphor-icons/react` only. Every animation honours `prefers-reduced-motion` and has a reason to exist. No em-dashes in UI copy.
 - Every screen needs loading, empty and error states.
 - Small commits with Conventional Commit messages.
 
