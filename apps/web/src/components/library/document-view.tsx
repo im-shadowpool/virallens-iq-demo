@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { DocumentNotes } from "@/components/notes/document-notes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -128,6 +129,13 @@ export function DocumentView() {
               {doc.current ? `Answers use version ${doc.current.versionNo}` : "Not searchable yet"}
               {doc.current?.pageCount ? ` · ${doc.current.pageCount} pages` : ""}
             </span>
+            {doc.current?.ocrPages ? (
+              <Badge variant="outline">
+                {doc.current.pageCount === 1 && doc.current.ocrPages === 1
+                  ? "Read with OCR"
+                  : `${doc.current.ocrPages} scanned ${doc.current.ocrPages === 1 ? "page" : "pages"} read with OCR`}
+              </Badge>
+            ) : null}
             {doc.sourceUrl ? (
               <a
                 href={doc.sourceUrl}
@@ -202,6 +210,13 @@ export function DocumentView() {
         </div>
       ) : null}
 
+      {doc.current?.notice ? (
+        <p className="flex gap-2 rounded-2xl border border-warning/40 bg-warning/5 p-4">
+          <WarningCircleIcon weight="fill" className="mt-0.5 size-5 shrink-0 text-warning" />
+          {doc.current.notice}
+        </p>
+      ) : null}
+
       {brief ? (
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <Section title="Brief">
@@ -271,6 +286,8 @@ export function DocumentView() {
           </p>
         </Section>
       ) : null}
+
+      <DocumentNotes documentId={doc.id} ready={Boolean(doc.current)} />
 
       <Section title="Versions">
         <ol className="relative space-y-1">
