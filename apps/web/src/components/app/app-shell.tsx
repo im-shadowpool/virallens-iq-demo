@@ -52,7 +52,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-5" />
-          <h1 className="font-medium">{TITLES[pathname] ?? "ViralLens IQ"}</h1>
+          <h1 className="font-medium">
+            {TITLES[pathname] ??
+              (pathname.startsWith("/app/documents") ? "Document" : "ViralLens IQ")}
+          </h1>
         </header>
         {error ? <ConnectionError onRetry={() => refetch()} /> : null}
         <div className={error ? "hidden" : "flex-1"}>{children}</div>

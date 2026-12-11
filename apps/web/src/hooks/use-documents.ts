@@ -1,0 +1,120 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type DocumentDetail,
+  type DocumentSummary,
+  PROCESSING_STATUSES,
+  type UploadResult,
+} from "@viq/shared";
+import { api, uploadWithProgress } from "@/lib/api";
+
+export const documentKeys = {
+  all: ["documents"] as const,
+  detail: (id: string) => ["documents", id] as const,
+};
+
+const isProcessing = (d: Pick<DocumentSummary, "latest">) =>
+  PROCESSING_STATUSES.includes(d.latest.status);
+
+/** The library. Polls every 1.5s while anything is processing, then stops. */
+export function useDocuments() {
+  return useQuery({
+    queryKey: documentKeys.all,
+    queryFn: () => api<{ documents: DocumentSummary[] }>("/api/documents").then((r) => r.documents),
+    refetchInterval: (q) => (q.state.data?.some(isProcessing) ? 1500 : false),
+  });
+}
+
+export function useDocument(id: string) {
+  return useQuery({
+    queryKey: documentKeys.detail(id),
+    queryFn: () => api<DocumentDetail>(`/api/documents/${id}`),
+    refetchInterval: (q) => (q.state.data && isProcessing(q.state.data) ? 1500 : false),
+  });
+}
+
+export function useUploadDocuments() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ files, onProgress }: { files: File[]; onProgress: (f: number) => void }) => {
+      const form = new FormData();
+      for (const f of files) form.append("files", f, f.name);
+      return uploadWithProgress<UploadResult>("/api/documents", form, onProgress);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: documentKeys.all }),
+  });
+}
+
+export function useUploadVersion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      documentId,
+      file,
+      onProgress,
+    }: {
+      documentId: string;
+      file: File;
+      onProgress: (f: number) => void;
+    }) => {
+      const form = new FormData();
+      form.append("file", file, file.name);
+      return uploadWithProgress<{ versionNo: number }>(
+        `/api/documents/${documentId}/versions`,
+        form,
+        onProgress,
+      );
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: documentKeys.all }),
+  });
+}
+
+export function useDeleteDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/api/documents/${id}`, { method: "DELETE" }),
+    onSuccess: (_d, id) => {
+      qc.setQueryData<DocumentSummary[]>(documentKeys.all, (old) =>
+        old?.filter((d) => d.id !== id),
+      );
+      qc.removeQueries({ queryKey: documentKeys.detail(id) });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: documentKeys.all }),
+  });
+}
+
+export function useRenameDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) =>
+      api<void>(`/api/documents/${id}`, { method: "PATCH", body: JSON.stringify({ title }) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: documentKeys.all }),
+  });
+}
+
+export function useRetryVersion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ documentId, versionId }: { documentId: string; versionId: string }) =>
+      api<void>(`/api/documents/${documentId}/versions/${versionId}/retry`, { method: "POST" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: documentKeys.all }),
+  });
+}
+
+export async function openOriginal(documentId: string, versionId: string) {
+  // Open the tab synchronously (popup blockers), then point it at the signed URL.
+  const tab = window.open("about:blank", "_blank");
+  try {
+    const { url } = await api<{ url: string }>(
+      `/api/documents/${documentId}/versions/${versionId}/file`,
+    );
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    }
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}

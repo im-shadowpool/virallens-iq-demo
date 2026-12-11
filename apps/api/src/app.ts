@@ -7,6 +7,7 @@ import { getAuth } from "./auth/auth";
 import { configured, env } from "./lib/env";
 import { errorHandler, HttpError, notFoundHandler } from "./lib/errors";
 import { logger } from "./lib/logger";
+import { documentsRouter } from "./routes/documents";
 import { healthRouter } from "./routes/health";
 
 export function createApp() {
@@ -53,6 +54,7 @@ export function createApp() {
   app.use(express.json({ limit: "1mb" }));
 
   app.use(healthRouter);
+  app.use("/api/documents", documentsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

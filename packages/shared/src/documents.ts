@@ -44,3 +44,58 @@ export const documentBriefSchema = z.object({
   suggestedQuestions: z.array(z.string()),
 });
 export type DocumentBrief = z.infer<typeof documentBriefSchema>;
+
+/** Statuses that mean "still being processed". */
+export const PROCESSING_STATUSES: readonly VersionStatus[] = [
+  "queued",
+  "parsing",
+  "chunking",
+  "embedding",
+  "briefing",
+];
+
+export const versionSummarySchema = z.object({
+  id: z.uuid(),
+  versionNo: z.number().int(),
+  filename: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.number().int(),
+  status: versionStatusSchema,
+  progress: z.number().int(),
+  error: z.string().nullable(),
+  pageCount: z.number().int().nullable(),
+  createdAt: z.iso.datetime(),
+  readyAt: z.iso.datetime().nullable(),
+  supersededAt: z.iso.datetime().nullable(),
+});
+export type VersionSummary = z.infer<typeof versionSummarySchema>;
+
+export const documentSummarySchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  /** The version used for answers, if one has finished processing. */
+  current: versionSummarySchema.nullable(),
+  /** The newest version, which may still be processing (or have failed). */
+  latest: versionSummarySchema,
+  versionCount: z.number().int(),
+  documentType: z.string().nullable(),
+});
+export type DocumentSummary = z.infer<typeof documentSummarySchema>;
+
+export const documentDetailSchema = documentSummarySchema.extend({
+  versions: z.array(versionSummarySchema),
+  brief: documentBriefSchema.nullable(),
+});
+export type DocumentDetail = z.infer<typeof documentDetailSchema>;
+
+export const documentListSchema = z.object({ documents: z.array(documentSummarySchema) });
+
+export const uploadResultSchema = z.object({
+  accepted: z.array(z.object({ documentId: z.uuid(), versionId: z.uuid(), filename: z.string() })),
+  rejected: z.array(z.object({ filename: z.string(), reason: z.string() })),
+});
+export type UploadResult = z.infer<typeof uploadResultSchema>;
+
+export const renameDocumentSchema = z.object({ title: z.string().trim().min(1).max(200) });

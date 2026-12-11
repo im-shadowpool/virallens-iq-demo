@@ -1,0 +1,220 @@
+import type { DocumentDetail, DocumentSummary, VersionSummary } from "@viq/shared";
+import { and, asc, count, desc, eq, inArray, max } from "drizzle-orm";
+import { citation, document, documentVersion } from "../db/schema";
+import type { Tx } from "../db/with-user";
+
+type VersionRow = typeof documentVersion.$inferSelect;
+type DocumentRow = typeof document.$inferSelect;
+
+const iso = (d: Date | null) => (d ? d.toISOString() : null);
+
+export function toVersionSummary(v: VersionRow): VersionSummary {
+  return {
+    id: v.id,
+    versionNo: v.versionNo,
+    filename: v.filename,
+    mimeType: v.mimeType,
+    sizeBytes: v.sizeBytes,
+    status: v.status,
+    progress: v.progress,
+    error: v.error,
+    pageCount: v.pageCount,
+    createdAt: v.createdAt.toISOString(),
+    readyAt: iso(v.readyAt),
+    supersededAt: iso(v.supersededAt),
+  };
+}
+
+function toSummary(doc: DocumentRow, versions: VersionRow[]): DocumentSummary | null {
+  const sorted = [...versions].sort((a, b) => b.versionNo - a.versionNo);
+  const latest = sorted[0];
+  if (!latest) return null;
+  const current = sorted.find((v) => v.id === doc.currentVersionId) ?? null;
+  return {
+    id: doc.id,
+    title: doc.title,
+    createdAt: doc.createdAt.toISOString(),
+    updatedAt: doc.updatedAt.toISOString(),
+    current: current ? toVersionSummary(current) : null,
+    latest: toVersionSummary(latest),
+    versionCount: versions.length,
+    documentType: current?.brief?.documentType ?? null,
+  };
+}
+
+export async function listDocuments(tx: Tx, userId: string): Promise<DocumentSummary[]> {
+  const docs = await tx
+    .select()
+    .from(document)
+    .where(eq(document.userId, userId))
+    .orderBy(desc(document.updatedAt));
+  if (docs.length === 0) return [];
+  const versions = await tx
+    .select()
+    .from(documentVersion)
+    .where(
+      and(
+        eq(documentVersion.userId, userId),
+        inArray(
+          documentVersion.documentId,
+          docs.map((d) => d.id),
+        ),
+      ),
+    );
+  return docs
+    .map((d) =>
+      toSummary(
+        d,
+        versions.filter((v) => v.documentId === d.id),
+      ),
+    )
+    .filter((d): d is DocumentSummary => d !== null);
+}
+
+export async function getDocument(
+  tx: Tx,
+  userId: string,
+  id: string,
+): Promise<DocumentDetail | null> {
+  const [doc] = await tx
+    .select()
+    .from(document)
+    .where(and(eq(document.id, id), eq(document.userId, userId)));
+  if (!doc) return null;
+  const versions = await tx
+    .select()
+    .from(documentVersion)
+    .where(and(eq(documentVersion.documentId, id), eq(documentVersion.userId, userId)))
+    .orderBy(desc(documentVersion.versionNo));
+  const summary = toSummary(doc, versions);
+  if (!summary) return null;
+  const current = versions.find((v) => v.id === doc.currentVersionId);
+  return { ...summary, versions: versions.map(toVersionSummary), brief: current?.brief ?? null };
+}
+
+export async function countDocuments(tx: Tx, userId: string) {
+  const [row] = await tx.select({ n: count() }).from(document).where(eq(document.userId, userId));
+  return row?.n ?? 0;
+}
+
+/** Finds a document whose current or latest version has exactly these bytes. */
+export async function findBySha(tx: Tx, userId: string, sha256: string) {
+  const [row] = await tx
+    .select({ documentId: documentVersion.documentId, title: document.title })
+    .from(documentVersion)
+    .innerJoin(document, eq(document.id, documentVersion.documentId))
+    .where(
+      and(
+        eq(documentVersion.userId, userId),
+        eq(document.userId, userId),
+        eq(documentVersion.sha256, sha256),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+type NewVersion = {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  storageKey: string;
+};
+
+export async function createDocumentWithVersion(
+  tx: Tx,
+  userId: string,
+  input: { documentId: string; title: string; version: NewVersion },
+) {
+  await tx.insert(document).values({ id: input.documentId, userId, title: input.title });
+  await tx.insert(documentVersion).values({
+    ...input.version,
+    documentId: input.documentId,
+    userId,
+    versionNo: 1,
+  });
+}
+
+/** Adds the next version number under a row lock so two uploads can't both become v2. */
+export async function createVersion(
+  tx: Tx,
+  userId: string,
+  documentId: string,
+  version: NewVersion,
+) {
+  const [doc] = await tx
+    .select({ id: document.id })
+    .from(document)
+    .where(and(eq(document.id, documentId), eq(document.userId, userId)))
+    .for("update");
+  if (!doc) return null;
+  const [row] = await tx
+    .select({ n: max(documentVersion.versionNo) })
+    .from(documentVersion)
+    .where(and(eq(documentVersion.documentId, documentId), eq(documentVersion.userId, userId)));
+  const versionNo = (row?.n ?? 0) + 1;
+  await tx.insert(documentVersion).values({ ...version, documentId, userId, versionNo });
+  await tx
+    .update(document)
+    .set({ updatedAt: new Date() })
+    .where(and(eq(document.id, documentId), eq(document.userId, userId)));
+  return versionNo;
+}
+
+export async function getVersion(tx: Tx, userId: string, documentId: string, versionId: string) {
+  const [v] = await tx
+    .select()
+    .from(documentVersion)
+    .where(
+      and(
+        eq(documentVersion.id, versionId),
+        eq(documentVersion.documentId, documentId),
+        eq(documentVersion.userId, userId),
+      ),
+    );
+  return v ?? null;
+}
+
+export async function resetVersionForRetry(tx: Tx, userId: string, versionId: string) {
+  await tx
+    .update(documentVersion)
+    .set({ status: "queued", progress: 0, error: null })
+    .where(and(eq(documentVersion.id, versionId), eq(documentVersion.userId, userId)));
+}
+
+export async function storageKeysFor(tx: Tx, userId: string, documentId: string) {
+  const rows = await tx
+    .select({ key: documentVersion.storageKey })
+    .from(documentVersion)
+    .where(and(eq(documentVersion.documentId, documentId), eq(documentVersion.userId, userId)))
+    .orderBy(asc(documentVersion.versionNo));
+  return rows.map((r) => r.key);
+}
+
+/**
+ * Removes every trace from the database: quotes in past answers are wiped (the citation row
+ * stays so the answer still shows "source deleted"), then the document row goes and takes its
+ * versions and chunks with it (ON DELETE CASCADE).
+ */
+export async function deleteDocumentRows(tx: Tx, userId: string, documentId: string) {
+  await tx
+    .update(citation)
+    .set({ quote: null, page: null })
+    .where(and(eq(citation.documentId, documentId), eq(citation.userId, userId)));
+  const deleted = await tx
+    .delete(document)
+    .where(and(eq(document.id, documentId), eq(document.userId, userId)))
+    .returning({ id: document.id });
+  return deleted.length > 0;
+}
+
+export async function renameDocument(tx: Tx, userId: string, documentId: string, title: string) {
+  const rows = await tx
+    .update(document)
+    .set({ title })
+    .where(and(eq(document.id, documentId), eq(document.userId, userId)))
+    .returning({ id: document.id });
+  return rows.length > 0;
+}

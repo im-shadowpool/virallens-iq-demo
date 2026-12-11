@@ -45,7 +45,12 @@ export function AppSidebar({
           <SidebarGroupContent>
             <SidebarMenu>
               {NAV.map(({ href, label, icon: NavIcon, exact }) => {
-                const active = exact ? pathname === href : pathname.startsWith(href);
+                const active =
+                  href === "/app"
+                    ? pathname === "/app" || pathname.startsWith("/app/documents")
+                    : exact
+                      ? pathname === href
+                      : pathname.startsWith(href);
                 return (
                   <SidebarMenuItem key={href}>
                     <SidebarMenuButton asChild isActive={active} tooltip={label}>
