@@ -22,13 +22,21 @@ export const ACCEPTED_FILE_TYPES = {
   },
   "text/plain": { label: "Text", extensions: [".txt"] },
   "text/markdown": { label: "Markdown", extensions: [".md", ".markdown"] },
+  "image/png": { label: "PNG image", extensions: [".png"] },
+  "image/jpeg": { label: "JPEG image", extensions: [".jpg", ".jpeg"] },
+  "image/webp": { label: "WebP image", extensions: [".webp"] },
 } as const;
+
+/** Photos and scans: read with OCR. */
+export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export const isImageMime = (mime: string) => (IMAGE_MIME_TYPES as readonly string[]).includes(mime);
 export type AcceptedMimeType = keyof typeof ACCEPTED_FILE_TYPES;
 
 export const UPLOAD_LIMITS = {
   maxFileBytes: 25 * 1024 * 1024,
   maxPages: 500,
-  maxDocumentsPerUser: 50,
+  /** Fair-use cap; the 5 GB storage quota is the main limit. */
+  maxDocumentsPerUser: 500,
   maxFilesPerUpload: 10,
 } as const;
 
@@ -64,6 +72,10 @@ export const versionSummarySchema = z.object({
   progress: z.number().int(),
   error: z.string().nullable(),
   pageCount: z.number().int().nullable(),
+  /** Pages (or 1 for a photo) read with OCR because they had no text layer. */
+  ocrPages: z.number().int().nullable(),
+  /** Something worth knowing about how the file was read, e.g. OCR limits. */
+  notice: z.string().nullable(),
   createdAt: z.iso.datetime(),
   readyAt: z.iso.datetime().nullable(),
   supersededAt: z.iso.datetime().nullable(),

@@ -50,6 +50,13 @@
       "when": 1797002617675,
       "tag": "0006_spaces_follow_ups",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797010856976,
+      "tag": "0007_settings_notes_ocr",
+      "breakpoints": true
     }
   ]
 }

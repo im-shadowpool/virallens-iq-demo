@@ -76,6 +76,10 @@ export const documentVersion = pgTable(
     progress: integer().notNull().default(0),
     error: text(),
     pageCount: integer(),
+    /** Pages read with OCR (scans and photos have no text layer). */
+    ocrPages: integer(),
+    /** A note for the user about how the file was read (e.g. the OCR page limit). */
+    notice: text(),
     brief: jsonb().$type<DocumentBrief>(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     readyAt: timestamp({ withTimezone: true }),

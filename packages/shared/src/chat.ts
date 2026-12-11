@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { languageSchema } from "./languages";
+import { visualSchema } from "./visuals";
 
 export const conversationScopeSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("all") }),
@@ -13,7 +15,30 @@ export const createConversationSchema = z.object({
 });
 
 export const QUESTION_MAX = 2000;
-export const askSchema = z.object({ question: z.string().trim().min(1).max(QUESTION_MAX) });
+
+/**
+ * documents: answers only from your documents, every claim cited and checked (the default).
+ * research: the same grounded answer first, then a clearly separate "beyond your documents"
+ * section researched on the web, with links. The two are never mixed.
+ */
+export const ANSWER_MODES = ["documents", "research"] as const;
+export type AnswerMode = (typeof ANSWER_MODES)[number];
+
+export const askSchema = z.object({
+  question: z.string().trim().min(1).max(QUESTION_MAX),
+  mode: z.enum(ANSWER_MODES).default("documents"),
+  /** Answer language; defaults to the user's setting. */
+  language: languageSchema.optional(),
+});
+export type AskInput = z.input<typeof askSchema>;
+
+/** Research mode: what the web said, kept apart from document answers. */
+export const webResearchSchema = z.object({
+  /** Markdown-light text; [w1], [w2] point at sources. */
+  text: z.string(),
+  sources: z.array(z.object({ title: z.string(), url: z.string() })),
+});
+export type WebResearch = z.infer<typeof webResearchSchema>;
 
 export const citationViewSchema = z.object({
   marker: z.number().int(),
@@ -68,6 +93,11 @@ export const messageViewSchema = z.object({
   followUps: z.array(z.string()),
   /** What the pipeline did, for the expandable steps line. Counts and timings only. */
   steps: messageStepsSchema.nullable(),
+  /** A small infographic built from cited figures (answered messages only). */
+  visual: visualSchema.nullable(),
+  /** Research mode only: the clearly labelled web part. */
+  research: webResearchSchema.nullable(),
+  mode: z.enum(ANSWER_MODES),
 });
 export type MessageView = z.infer<typeof messageViewSchema>;
 
@@ -107,6 +137,7 @@ export const CHAT_STAGES = [
   "ranking",
   "writing",
   "checking",
+  "researching",
 ] as const;
 export type ChatStage = (typeof CHAT_STAGES)[number];
 

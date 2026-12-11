@@ -1,3 +1,4 @@
+import type { AnswerMode, Visual, WebResearch } from "@viq/shared";
 import {
   boolean,
   index,
@@ -58,6 +59,11 @@ export const message = pgTable(
     trace: jsonb().$type<Record<string, unknown>>(),
     /** Up to three next questions suggested with an answer. Wiped with the answer on delete. */
     followUps: jsonb().$type<string[]>(),
+    /** Infographic built from cited figures. Wiped with the answer on delete. */
+    visual: jsonb().$type<Visual>(),
+    /** Research mode: the separate web part (question-derived, no document text). */
+    research: jsonb().$type<WebResearch>(),
+    mode: text().$type<AnswerMode>().notNull().default("documents"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
