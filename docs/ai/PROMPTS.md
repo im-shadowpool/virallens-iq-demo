@@ -2,7 +2,7 @@
 
 ## How the app was built
 
-- **Tool:** Claude Code (desktop app), model Claude Opus 5.5. Codex CLI generated the homepage illustrations (transparent PNGs, cleaned and converted to WebP with `sharp`).
+- **Tool:** Claude Code (desktop app), model Claude Opus 5.5. Codex CLI generated the first homepage illustrations (transparent PNGs, converted to WebP with `sharp`); the homepage redesign replaced them with visuals built in HTML and CSS.
 - **Project rules:** [`/CLAUDE.md`](../../CLAUDE.md), loaded automatically every session, and [`apps/web/AGENTS.md`](../../apps/web/AGENTS.md) (read the bundled Next.js 16 docs before using an API).
 - **Skills used:** `design-taste-frontend` for the design system and screens. The security review was a manual pass over auth, uploads, retrieval, logging and the chat endpoints (findings and fixes are in the commit `test(eval): answer-quality harness and security hardening`).
 - **Way of working:** a written plan and decisions first; each phase built, then checked against the real database and in a real browser (desktop and phone widths, light and dark) before it was committed. Mistakes the AI made are logged in [AI_MISTAKES.md](AI_MISTAKES.md) as they happen.

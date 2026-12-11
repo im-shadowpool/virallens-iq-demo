@@ -177,7 +177,7 @@ The declined questions include a near miss (the lease mentions fees and notice b
 
 ## AI setup
 
-Built with **Claude Code** (Claude Opus 5.5) in the desktop app, with **Codex CLI** for generating the homepage illustrations.
+Built with **Claude Code** (Claude Opus 5.5) in the desktop app. **Codex CLI** generated the first homepage illustrations; the redesign replaced them with paper visuals drawn in HTML and CSS.
 
 - [`CLAUDE.md`](CLAUDE.md): the project rules loaded into every session: tenant isolation, no document content in logs, grounded answers, current versions only, delete means gone, and document text is untrusted. Also the UI rules (16px body text, one accent colour, reduced motion).
 - [`apps/web/AGENTS.md`](apps/web/AGENTS.md): tells the agent to read the bundled Next.js 16 docs before using an API, because this version differs from older training data.
