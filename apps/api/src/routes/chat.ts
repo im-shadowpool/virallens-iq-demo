@@ -36,6 +36,13 @@ chatRouter.get("/conversations", async (req, res) => {
   res.json({ conversations: await withUser(userId, (tx) => repo.listConversations(tx, userId)) });
 });
 
+/** Settings › Privacy › Delete all chats. Documents, spaces and notes stay. */
+chatRouter.delete("/conversations", async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const deleted = await withUser(userId, (tx) => repo.deleteAllConversations(tx, userId));
+  res.json({ deleted });
+});
+
 chatRouter.post("/conversations", async (req, res) => {
   const { id: userId } = currentUser(req);
   const { scope, spaceId } = createConversationSchema.parse(req.body);
@@ -81,7 +88,7 @@ chatRouter.delete("/conversations/:id", async (req, res) => {
 chatRouter.post("/conversations/:id/messages", askLimiter, async (req, res) => {
   const { id: userId } = currentUser(req);
   const { id } = idParams.parse(req.params);
-  const { question } = askSchema.parse(req.body);
+  const { question, mode, language } = askSchema.parse(req.body);
   const exists = await withUser(userId, (tx) => repo.getConversation(tx, userId, id));
   if (!exists) throw HttpError.notFound("Conversation");
 
@@ -101,7 +108,7 @@ chatRouter.post("/conversations/:id/messages", askLimiter, async (req, res) => {
   }, 15_000);
   try {
     // If the client goes away we still finish and save, so the answer is there on reload.
-    await ask(userId, id, question, send);
+    await ask(userId, id, question, send, { mode, language });
   } finally {
     clearInterval(heartbeat);
     res.end();

@@ -19,6 +19,15 @@ export function detectFileType(filename: string, bytes: Uint8Array): AcceptedMim
   if (expected === "application/pdf") {
     return startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]) ? expected : null; // %PDF-
   }
+  if (expected === "image/png") {
+    return startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) ? expected : null;
+  }
+  if (expected === "image/jpeg") return startsWith(bytes, [0xff, 0xd8, 0xff]) ? expected : null;
+  if (expected === "image/webp") {
+    const riff = startsWith(bytes, [0x52, 0x49, 0x46, 0x46]); // RIFF
+    const webp = [0x57, 0x45, 0x42, 0x50].every((b, i) => bytes[8 + i] === b); // WEBP
+    return riff && webp ? expected : null;
+  }
   if (expected.includes("wordprocessingml")) {
     // DOCX is a zip with a word/ folder inside.
     const head = new TextDecoder("latin1").decode(

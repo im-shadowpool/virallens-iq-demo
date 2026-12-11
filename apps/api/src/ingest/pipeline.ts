@@ -1,16 +1,18 @@
-import { UPLOAD_LIMITS, type VersionStatus } from "@viq/shared";
+import { isImageMime, UPLOAD_LIMITS, type VersionStatus } from "@viq/shared";
 import { and, eq } from "drizzle-orm";
 import { chunk, document, documentVersion } from "../db/schema";
 import { withUser } from "../db/with-user";
+import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { embedPassages } from "../services/ai/embeddings";
 import { getObjectBytes } from "../services/storage/r2";
 import { generateBrief } from "./brief";
 import { type ChunkDraft, chunkBlocks, embeddingText } from "./chunk";
+import { findScannedPages, ocrAvailable, ocrImage, ocrPdfPages } from "./ocr";
 import { parseDocx } from "./parse-docx";
 import { parsePdf } from "./parse-pdf";
 import { parseText } from "./parse-text";
-import { IngestError, type ParsedDocument } from "./types";
+import { type Block, IngestError, type ParsedDocument } from "./types";
 
 async function setStatus(userId: string, versionId: string, status: VersionStatus, progress = 0) {
   await withUser(userId, (tx) =>
@@ -21,10 +23,53 @@ async function setStatus(userId: string, versionId: string, status: VersionStatu
   );
 }
 
-async function parse(bytes: Uint8Array, mimeType: string): Promise<ParsedDocument> {
-  if (mimeType === "application/pdf") return parsePdf(bytes, UPLOAD_LIMITS.maxPages);
-  if (mimeType.includes("wordprocessingml")) return parseDocx(bytes);
-  return parseText(bytes);
+type Parsed = ParsedDocument & { ocrPages: number | null; notice: string | null };
+
+const NO_OCR =
+  "This looks like a scanned document (no text layer), and reading scans needs the AI service, which isn't set up.";
+
+/**
+ * Reads the file into blocks. PDF pages with no text layer and photos go through OCR;
+ * pages past OCR_MAX_PAGES are skipped and the user is told.
+ */
+async function parse(
+  bytes: Uint8Array,
+  mimeType: string,
+  onOcrProgress: (done: number) => Promise<void>,
+): Promise<Parsed> {
+  if (isImageMime(mimeType)) {
+    if (!ocrAvailable()) throw new IngestError(NO_OCR);
+    const blocks = await ocrImage(bytes, mimeType);
+    return { blocks, pageCount: 1, ocrPages: 1, notice: null };
+  }
+  if (mimeType.includes("wordprocessingml"))
+    return { ...(await parseDocx(bytes)), ocrPages: null, notice: null };
+  if (mimeType !== "application/pdf") return { ...parseText(bytes), ocrPages: null, notice: null };
+
+  const parsed = await parsePdf(bytes, UPLOAD_LIMITS.maxPages);
+  const scanned = findScannedPages(parsed.charsPerPage ?? []);
+  if (!scanned.length) return { ...parsed, ocrPages: null, notice: null };
+  if (!ocrAvailable() || env.OCR_MAX_PAGES === 0) {
+    // A mostly-text PDF with a few image pages still works without OCR.
+    if (scanned.length < (parsed.pageCount ?? 0))
+      return { ...parsed, ocrPages: null, notice: null };
+    throw new IngestError(NO_OCR);
+  }
+  const toRead = scanned.slice(0, env.OCR_MAX_PAGES);
+  const ocr = await ocrPdfPages(bytes, toRead, onOcrProgress);
+  const blocks: Block[] = [...parsed.blocks];
+  for (const extra of ocr.values()) blocks.push(...extra);
+  // Stable sort: text-layer blocks keep their order, OCR pages slot in by page number.
+  blocks.sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
+  const skipped = scanned.length - toRead.length;
+  return {
+    blocks,
+    pageCount: parsed.pageCount,
+    ocrPages: toRead.length,
+    notice: skipped
+      ? `${toRead.length} scanned pages were read with OCR. The other ${skipped} were skipped (the limit is ${env.OCR_MAX_PAGES} per document), so answers can't use them.`
+      : null,
+  };
 }
 
 /**
@@ -57,14 +102,18 @@ export async function processVersion(
   try {
     await setStatus(userId, versionId, "parsing", 10);
     const bytes = await loadBytes(v.storageKey);
-    const parsed = await parse(bytes, v.mimeType);
+    const parsed = await parse(bytes, v.mimeType, (done) =>
+      setStatus(userId, versionId, "parsing", 10 + Math.round(done * 85)),
+    );
     const textLength = parsed.blocks.reduce(
       (n, b) => n + (b.kind === "table" ? b.rows.flat().join("").length : b.text.length),
       0,
     );
     if (textLength < 20) {
       throw new IngestError(
-        "We couldn't find any text in this file. Scanned PDFs (photos of pages) aren't supported yet.",
+        parsed.ocrPages
+          ? "We read this file with OCR but found no text in it. Is it blank or too blurry?"
+          : "We couldn't find any text in this file.",
       );
     }
 
@@ -109,7 +158,7 @@ export async function processVersion(
       logger.warn({ versionId, err: error }, "brief generation failed");
     }
 
-    await promote(userId, v.documentId, versionId, v.versionNo, parsed.pageCount, brief);
+    await promote(userId, v.documentId, versionId, v.versionNo, parsed, brief);
     logger.info(
       { versionId, chunks: drafts.length, pages: parsed.pageCount, ms: Date.now() - started },
       "document version ready",
@@ -139,7 +188,7 @@ async function promote(
   documentId: string,
   versionId: string,
   versionNo: number,
-  pageCount: number | null,
+  parsed: Pick<Parsed, "pageCount" | "ocrPages" | "notice">,
   brief: Awaited<ReturnType<typeof generateBrief>> | null,
 ) {
   await withUser(userId, async (tx) => {
@@ -169,7 +218,9 @@ async function promote(
         status: "ready",
         progress: 100,
         readyAt: now,
-        pageCount,
+        pageCount: parsed.pageCount,
+        ocrPages: parsed.ocrPages,
+        notice: parsed.notice,
         brief,
         error: null,
         supersededAt: wins ? null : now,

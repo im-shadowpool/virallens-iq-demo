@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { ERROR_CODES, UPLOAD_LIMITS, type UploadResult } from "@viq/shared";
+import { ERROR_CODES, STORAGE_QUOTA_BYTES, UPLOAD_LIMITS, type UploadResult } from "@viq/shared";
 import { withUser } from "../db/with-user";
 import { detectFileType } from "../ingest/detect";
 import { fetchLink } from "../ingest/fetch-link";
@@ -8,6 +8,7 @@ import { enqueueVersion } from "../jobs/runner";
 import { HttpError } from "../lib/errors";
 import { logger } from "../lib/logger";
 import * as repo from "../repositories/documents";
+import { QUOTA_MESSAGE, QuotaExceededError, usedBytes } from "../repositories/storage";
 import { deleteObjects, putObject, storageKey } from "./storage/r2";
 
 export type IncomingFile = { originalname: string; buffer: Buffer; size: number };
@@ -29,6 +30,11 @@ export function titleFromFilename(filename: string) {
   );
 }
 
+const quotaToHttp = (error: unknown) =>
+  error instanceof QuotaExceededError
+    ? new HttpError(413, ERROR_CODES.tooLarge, QUOTA_MESSAGE)
+    : error;
+
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
 /** Checks a file and stores it. Returns either a ready-to-insert version or a reason to reject. */
@@ -38,7 +44,8 @@ async function prepare(userId: string, documentId: string, file: IncomingFile) {
   if (!mimeType) {
     return {
       filename,
-      reason: "Only PDF, Word (.docx), text and Markdown files are supported.",
+      reason:
+        "Only PDF, Word (.docx), text, Markdown and image (PNG, JPEG, WebP) files are supported.",
     } as const;
   }
   if (file.size === 0) return { filename, reason: "This file is empty." } as const;
@@ -64,6 +71,7 @@ export async function uploadDocuments(
 ): Promise<UploadResult> {
   const result: UploadResult = { accepted: [], rejected: [] };
   let existing = await withUser(userId, (tx) => repo.countDocuments(tx, userId));
+  let used = await withUser(userId, (tx) => usedBytes(tx, userId));
 
   for (const file of files) {
     if (existing >= UPLOAD_LIMITS.maxDocumentsPerUser) {
@@ -77,6 +85,10 @@ export async function uploadDocuments(
     const prepared = await prepare(userId, documentId, file);
     if ("reason" in prepared) {
       result.rejected.push({ filename: prepared.filename, reason: prepared.reason ?? "Rejected" });
+      continue;
+    }
+    if (used + prepared.version.sizeBytes > STORAGE_QUOTA_BYTES) {
+      result.rejected.push({ filename: prepared.filename, reason: QUOTA_MESSAGE });
       continue;
     }
     const duplicate = await withUser(userId, (tx) =>
@@ -102,9 +114,14 @@ export async function uploadDocuments(
       );
     } catch (error) {
       await deleteObjects([prepared.version.storageKey]).catch(() => undefined);
+      if (error instanceof QuotaExceededError) {
+        result.rejected.push({ filename: prepared.filename, reason: QUOTA_MESSAGE });
+        continue;
+      }
       throw error;
     }
     existing++;
+    used += prepared.version.sizeBytes;
     enqueueVersion({ userId, versionId: prepared.version.id });
     result.accepted.push({
       documentId,
@@ -195,7 +212,7 @@ export async function addLink(userId: string, rawUrl: string) {
     );
   } catch (error) {
     await deleteObjects([prepared.version.storageKey]).catch(() => undefined);
-    throw error;
+    throw quotaToHttp(error);
   }
   enqueueVersion({ userId, versionId: prepared.version.id });
   logger.info({ documentId, bytes: file.size }, "link saved");
@@ -227,7 +244,7 @@ export async function uploadNewVersion(userId: string, documentId: string, file:
     );
   } catch (error) {
     await deleteObjects([prepared.version.storageKey]).catch(() => undefined);
-    throw error;
+    throw quotaToHttp(error);
   }
   if (versionNo === null) {
     await deleteObjects([prepared.version.storageKey]).catch(() => undefined);

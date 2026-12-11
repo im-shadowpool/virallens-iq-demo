@@ -84,7 +84,7 @@ export function reconcileCitations(
   citations: DraftCitation[],
   passageText: (passage: number) => string | undefined,
   passageCount: number,
-): { text: string; citations: CheckedCitation[] } {
+): { text: string; citations: CheckedCitation[]; renumber: Map<number, number> } {
   const byMarker = new Map<number, DraftCitation>();
   for (const c of citations) {
     if (!byMarker.has(c.marker) && passageText(c.passage) !== undefined) byMarker.set(c.marker, c);
@@ -114,5 +114,5 @@ export function reconcileCitations(
     .replace(/[ \t]{2,}/g, " ")
     .trim();
 
-  return { text, citations: ordered };
+  return { text, citations: ordered, renumber };
 }

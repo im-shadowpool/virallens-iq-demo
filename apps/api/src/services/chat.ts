@@ -1,12 +1,22 @@
-import { type ChatEvent, type ChatStage, ERROR_CODES, type MessageView } from "@viq/shared";
+import {
+  type AnswerMode,
+  type ChatEvent,
+  type ChatStage,
+  ERROR_CODES,
+  type LanguageCode,
+  type MessageView,
+  type WebResearch,
+} from "@viq/shared";
 import { withUser } from "../db/with-user";
 import { HttpError } from "../lib/errors";
 import { logger } from "../lib/logger";
 import { writeAnswer } from "../rag/answer";
 import { condenseQuestion } from "../rag/condense";
 import { type Graded, gradePassages } from "../rag/grade";
+import { researchWeb } from "../rag/research";
 import { hybridSearch } from "../rag/retrieve";
 import * as repo from "../repositories/chat";
+import { getSettings } from "../repositories/settings";
 import { getSpaceRow } from "../repositories/spaces";
 import { embedQuery } from "./ai/embeddings";
 
@@ -30,6 +40,18 @@ export const ABSTAIN_TEXT = {
 
 type Emit = (event: ChatEvent) => void;
 
+export type AskOptions = { mode?: AnswerMode; language?: LanguageCode };
+
+/** Space instructions first (they define the space), then the user's own standing preferences. */
+function combineInstructions(space: string, personal: string) {
+  return [
+    space.trim() ? `For this space:\n${space.trim()}` : "",
+    personal.trim() ? `About the user and how they like answers:\n${personal.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 const titleFrom = (q: string) => (q.length > 60 ? `${q.slice(0, 57).trimEnd()}…` : q);
 
 /**
@@ -37,7 +59,14 @@ const titleFrom = (q: string) => (q.length > 60 ? `${q.slice(0, 57).trimEnd()}�
  * condense → hybrid search → grade → (abstain?) → write with quotes → verify quotes → save.
  * Emits progress for the UI. Never logs the question, passages or answer.
  */
-export async function ask(userId: string, conversationId: string, question: string, emit: Emit) {
+export async function ask(
+  userId: string,
+  conversationId: string,
+  question: string,
+  emit: Emit,
+  options: AskOptions = {},
+) {
+  const mode = options.mode ?? "documents";
   const started = Date.now();
   const timings: Record<string, number> = {};
   const lap = (name: string, from: number) => {
@@ -57,6 +86,7 @@ export async function ask(userId: string, conversationId: string, question: stri
         ? await repo.existingDocumentIds(tx, userId, convo.scope.documentIds)
         : null;
     const searchable = await repo.countSearchableDocuments(tx, userId);
+    const settings = await getSettings(tx, userId);
     const userMsg = await repo.insertMessage(tx, userId, {
       conversationId,
       role: "user",
@@ -75,12 +105,20 @@ export async function ask(userId: string, conversationId: string, question: stri
       scopeIds,
       searchable,
       inSpace: Boolean(space),
-      instructions: space?.instructions ?? "",
+      instructions: combineInstructions(space?.instructions ?? "", settings.personalInstructions),
+      settings,
       userMessageId: userMsg.id,
     };
   });
 
-  const trace: Record<string, unknown> = { scoped: setup.scopeIds !== null, space: setup.inSpace };
+  const language = options.language ?? setup.settings.language;
+  const trace: Record<string, unknown> = {
+    scoped: setup.scopeIds !== null,
+    space: setup.inSpace,
+    mode,
+    language,
+  };
+  let query = question;
 
   const finish = async (
     outcome: "answered" | "abstained",
@@ -89,8 +127,22 @@ export async function ask(userId: string, conversationId: string, question: stri
       citations?: Awaited<ReturnType<typeof writeAnswer>>["citations"];
       closest?: Graded[];
       followUps?: string[];
+      visual?: Awaited<ReturnType<typeof writeAnswer>>["visual"];
     } = {},
   ) => {
+    let research: WebResearch | null = null;
+    if (mode === "research") {
+      stage("researching");
+      const t = Date.now();
+      try {
+        research = await researchWeb(query, language, outcome === "answered");
+      } catch (error) {
+        // The document answer stands on its own; the web part is a bonus.
+        logger.warn({ conversationId, err: (error as Error).name }, "web research failed");
+      }
+      timings.research = Date.now() - t;
+      trace.webSources = research?.sources.length ?? 0;
+    }
     timings.total = Date.now() - started;
     trace.timings = timings;
     trace.closestChunkIds = (extra.closest ?? []).map((c) => c.chunkId);
@@ -102,6 +154,9 @@ export async function ask(userId: string, conversationId: string, question: stri
         outcome,
         trace,
         followUps: extra.followUps?.length ? extra.followUps : null,
+        visual: extra.visual ?? null,
+        research,
+        mode,
       });
       await repo.insertCitations(
         tx,
@@ -145,7 +200,7 @@ export async function ask(userId: string, conversationId: string, question: stri
 
     stage("understanding");
     let t = Date.now();
-    const query = await condenseQuestion(question, setup.history);
+    query = await condenseQuestion(question, setup.history);
     trace.condensed = query !== question;
     lap("condense", t);
 
@@ -187,9 +242,16 @@ export async function ask(userId: string, conversationId: string, question: stri
 
     stage("writing");
     t = Date.now();
-    const draft = await writeAnswer(query, context, setup.instructions);
+    const draft = await writeAnswer(query, context, {
+      ownerInstructions: setup.instructions,
+      length: setup.settings.answerLength,
+      rich: setup.settings.richAnswers,
+      followUps: setup.settings.followUps,
+      language,
+    });
     lap("answer", t);
     trace.status = draft.status;
+    trace.visual = draft.visual?.type ?? null;
 
     stage("checking");
     const verified = draft.citations.filter((c) => c.verified).length;
@@ -205,6 +267,7 @@ export async function ask(userId: string, conversationId: string, question: stri
     await finish("answered", draft.text, {
       citations: draft.citations,
       followUps: draft.followUps,
+      visual: draft.visual,
     });
   } catch (error) {
     const known = error instanceof HttpError;

@@ -66,6 +66,14 @@ export async function deleteConversation(tx: Tx, userId: string, id: string) {
   return rows.length > 0;
 }
 
+export async function deleteAllConversations(tx: Tx, userId: string) {
+  const rows = await tx
+    .delete(conversation)
+    .where(eq(conversation.userId, userId))
+    .returning({ id: conversation.id });
+  return rows.length;
+}
+
 export async function touchConversation(tx: Tx, userId: string, id: string, title?: string) {
   await tx
     .update(conversation)
@@ -133,7 +141,15 @@ export async function insertMessage(
   userId: string,
   values: Pick<
     typeof message.$inferInsert,
-    "conversationId" | "role" | "content" | "outcome" | "trace" | "followUps"
+    | "conversationId"
+    | "role"
+    | "content"
+    | "outcome"
+    | "trace"
+    | "followUps"
+    | "visual"
+    | "research"
+    | "mode"
   >,
 ) {
   const [row] = await tx
@@ -281,6 +297,9 @@ export async function listMessages(
       closest: await sourceRefs(tx, userId, ids),
       followUps: m.outcome === "answered" ? (m.followUps ?? []) : [],
       steps: m.role === "assistant" && m.outcome !== "error" ? stepsFrom(m.trace) : null,
+      visual: m.outcome === "answered" ? (m.visual ?? null) : null,
+      research: m.role === "assistant" ? (m.research ?? null) : null,
+      mode: m.mode,
     });
   }
   return out;

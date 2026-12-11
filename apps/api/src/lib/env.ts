@@ -37,6 +37,10 @@ const schema = z
     OPENAI_EMBED_MODEL: z.string().default("text-embedding-3-small"),
     EMBEDDINGS_PROVIDER: z.enum(["local", "openai"]).default("local"),
     AI_DAILY_TOKEN_BUDGET: z.coerce.number().int().positive().default(2_000_000),
+    /** Scanned pages read with OCR per document version (vision calls cost tokens). */
+    OCR_MAX_PAGES: z.coerce.number().int().min(0).default(40),
+    /** Research mode: web searches per day, app-wide. 0 turns research mode off. */
+    WEB_SEARCH_DAILY_LIMIT: z.coerce.number().int().min(0).default(100),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;

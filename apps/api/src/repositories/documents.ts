@@ -2,6 +2,7 @@ import type { DocumentDetail, DocumentSummary, VersionSummary } from "@viq/share
 import { and, asc, count, desc, eq, inArray, max, sql } from "drizzle-orm";
 import { citation, document, documentVersion, message, space, spaceDocument } from "../db/schema";
 import type { Tx } from "../db/with-user";
+import { assertQuota } from "./storage";
 
 type VersionRow = typeof documentVersion.$inferSelect;
 type DocumentRow = typeof document.$inferSelect;
@@ -19,6 +20,8 @@ export function toVersionSummary(v: VersionRow): VersionSummary {
     progress: v.progress,
     error: v.error,
     pageCount: v.pageCount,
+    ocrPages: v.ocrPages,
+    notice: v.notice,
     createdAt: v.createdAt.toISOString(),
     readyAt: iso(v.readyAt),
     supersededAt: iso(v.supersededAt),
@@ -129,6 +132,7 @@ export async function createDocumentWithVersion(
   userId: string,
   input: { documentId: string; title: string; version: NewVersion; sourceUrl?: string },
 ) {
+  await assertQuota(tx, userId, input.version.sizeBytes);
   await tx.insert(document).values({
     id: input.documentId,
     userId,
@@ -156,6 +160,7 @@ export async function createVersion(
     .where(and(eq(document.id, documentId), eq(document.userId, userId)))
     .for("update");
   if (!doc) return null;
+  await assertQuota(tx, userId, version.sizeBytes);
   const [row] = await tx
     .select({ n: max(documentVersion.versionNo) })
     .from(documentVersion)
@@ -215,12 +220,12 @@ export async function deleteDocumentRows(tx: Tx, userId: string, documentId: str
     .where(and(eq(citation.documentId, documentId), eq(citation.userId, userId)));
   await tx
     .update(message)
-    .set({ content: DELETED_ANSWER_TEXT, followUps: null })
+    .set({ content: DELETED_ANSWER_TEXT, followUps: null, visual: null, research: null })
     .where(and(eq(message.userId, userId), inArray(message.id, citing)));
-  // Follow-up questions can echo any passage the writer saw, cited or not.
+  // Follow-up questions and visuals can echo any passage the writer saw, cited or not.
   await tx
     .update(message)
-    .set({ followUps: null })
+    .set({ followUps: null, visual: null })
     .where(
       and(
         eq(message.userId, userId),

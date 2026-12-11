@@ -195,6 +195,9 @@ export async function parsePdf(bytes: Uint8Array, maxPages: number): Promise<Par
   }
   const { items } = await extractTextItems(pdf);
   const pages = items.map((pageItems, i) => buildLines(pageItems, i + 1));
+  const charsPerPage = items.map((pageItems) =>
+    pageItems.reduce((n, it) => n + it.str.replace(/\s+/g, "").length, 0),
+  );
   const blocks = linesToBlocks(stripRepeatedMargins(pages));
-  return { blocks, pageCount: pdf.numPages };
+  return { blocks, pageCount: pdf.numPages, charsPerPage };
 }

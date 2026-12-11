@@ -4,6 +4,7 @@ import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned";
 import { getDb } from "../db/client";
 import { account, session, user, verification } from "../db/schema";
 import { configured, env, isProduction } from "../lib/env";
+import { purgeUserData } from "../services/account";
 import { sendEmail } from "../services/email/send";
 import { resetPasswordTemplate, verifyEmailTemplate } from "../services/email/templates";
 
@@ -48,6 +49,16 @@ function createAuth() {
             },
           }
         : {},
+    user: {
+      // Settings › Account › Delete account. Needs the password (email accounts) or a session
+      // started in the last day (Google accounts). Files and rows go first, in purgeUserData.
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (u) => {
+          await purgeUserData(u.id);
+        },
+      },
+    },
     account: {
       // Signing in with Google using an email that already has a password account links the two.
       accountLinking: { enabled: true, trustedProviders: ["google"] },
@@ -66,6 +77,8 @@ function createAuth() {
         "/sign-up/email": { window: 60, max: 5 },
         "/request-password-reset": { window: 60, max: 3 },
         "/send-verification-email": { window: 60, max: 3 },
+        "/delete-user": { window: 60, max: 5 },
+        "/change-password": { window: 60, max: 5 },
       },
     },
     // Refuses passwords that appear in known breaches (k-anonymity: only a hash prefix is sent).

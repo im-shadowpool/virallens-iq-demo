@@ -11,9 +11,21 @@ earlier turns only to resolve references like "it", "that clause" or "the second
 Do not answer it. Do not add facts. Keep names, numbers and terms exactly as written.
 If it is already standalone, return it unchanged.`;
 
-/** Follow-ups ("and for pets?") become self-contained queries; first questions skip the call. */
+const TRANSLATE = `
+The search index is in English. If the message is in another language (Hindi, Telugu, Tamil and so
+on), write the standalone question in English. Keep names, numbers and quoted terms as written.`;
+
+/** Letters outside basic Latin (Indic scripts and others): the search query needs English. */
+export const needsTranslation = (text: string) => /[\u0900-\u0DFF\u0600-\u06FF]/.test(text);
+
+/**
+ * Follow-ups ("and for pets?") become self-contained queries, and questions in Indian languages
+ * become English queries (the local embedding model reads English). Plain first questions skip
+ * the call.
+ */
 export async function condenseQuestion(question: string, history: Turn[]): Promise<string> {
-  if (!history.length) return question;
+  const translate = needsTranslation(question);
+  if (!history.length && !translate) return question;
   const transcript = history
     .map((t) => `${t.role === "user" ? "User" : "Assistant"}: ${t.content.slice(0, 600)}`)
     .join("\n");
@@ -22,8 +34,8 @@ export async function condenseQuestion(question: string, history: Turn[]): Promi
       model: env.OPENAI_FAST_MODEL,
       name: "standalone_question",
       schema,
-      instructions: INSTRUCTIONS,
-      input: `<history>\n${transcript}\n</history>\n\nLatest message: ${question}`,
+      instructions: translate ? INSTRUCTIONS + TRANSLATE : INSTRUCTIONS,
+      input: `${transcript ? `<history>\n${transcript}\n</history>\n\n` : ""}Latest message: ${question}`,
       effort: "none",
       maxOutputTokens: 300,
     });
