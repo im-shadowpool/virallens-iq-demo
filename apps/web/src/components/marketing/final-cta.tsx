@@ -156,13 +156,10 @@ export function FinalCta() {
             scrub: 0.4,
           },
         });
-        tl.from("[data-fly]", {
-          z: -2600,
-          opacity: 0,
-          duration: 1,
-          ease: "power2.out",
-          stagger: { each: 0.08, from: "random" },
-        })
+        // Depth and fade run on separate curves: a card stays invisible while it is still small
+        // and near the centre (behind the headline), and appears as it moves out to its place.
+        tl.from("[data-fly]", { z: -2600, duration: 1, ease: "power2.out", stagger: 0.08 })
+          .from("[data-fly]", { opacity: 0, duration: 1, ease: "expo.in", stagger: 0.08 }, 0)
           .from(
             "[data-cta-copy]",
             { scale: 0.92, opacity: 0.55, duration: 0.6, ease: "power2.out" },
@@ -195,7 +192,7 @@ export function FinalCta() {
                 className="absolute top-1/2 left-1/2 [transform-style:preserve-3d]"
                 style={
                   {
-                    width: c.w,
+                    width: `min(${c.w}px, 18vw)`,
                     transform: `translate(-50%, -50%) translate(${c.x}vw, ${c.y}vh) rotate(${c.r}deg)`,
                   } as CSSProperties
                 }

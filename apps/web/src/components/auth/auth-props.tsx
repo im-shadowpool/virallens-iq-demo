@@ -22,7 +22,7 @@ export function AuthProps() {
       break;
     case "/forgot-password":
       props = <Envelope label="Reset link" note="Works once, for one hour" />;
-      caption = "A link to choose a new password is on its way.";
+      caption = "We'll email you a link to choose a new one.";
       break;
     case "/reset-password":
       props = <LockSheet />;

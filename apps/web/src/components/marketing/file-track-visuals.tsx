@@ -74,7 +74,7 @@ const SCAN_BOXES = [
 
 export function ScanVisual() {
   return (
-    <div className="relative mx-auto w-full max-w-[460px]">
+    <div className="relative mx-auto w-full max-w-[min(460px,50svh)]">
       <div className="relative -rotate-2" data-scan-sheet>
         <Sheet className="aspect-[1/1.3] p-0" style={{ backgroundColor: "#f2ebdc" }}>
           <div className="absolute inset-0 p-[8%]">
