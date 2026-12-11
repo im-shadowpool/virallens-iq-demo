@@ -13,7 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import { type Health, healthSchema } from "@viq/shared";
 import { useCallback, useEffect, useState } from "react";
-import { cn } from "@/lib/cn";
+import { cn } from "@/lib/utils";
 import { publicEnv } from "@/lib/public-env";
 
 type State = { kind: "loading" } | { kind: "offline" } | { kind: "ready"; health: Health };

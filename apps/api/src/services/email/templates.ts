@@ -7,7 +7,7 @@ const BRAND = "#2F5BEA";
 const INK = "#1F2330";
 const MUTED = "#5B6170";
 
-function escape(value: string) {
+function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
@@ -18,7 +18,7 @@ function layout({
   url,
   footnote,
 }: Record<"heading" | "body" | "cta" | "url" | "footnote", string>) {
-  const safeUrl = escape(url);
+  const safeUrl = escapeHtml(url);
   return `<!doctype html>
 <html><body style="margin:0;background:#F4F6FA;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:${INK}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:40px 16px">
@@ -38,7 +38,7 @@ export function verifyEmailTemplate(name: string, url: string) {
   return {
     subject: "Confirm your email for ViralLens IQ",
     html: layout({
-      heading: `Welcome, ${escape(name.split(" ")[0] || "there")}`,
+      heading: `Welcome, ${escapeHtml(name.split(" ")[0] || "there")}`,
       body: "Confirm your email address to start uploading documents and asking questions.",
       cta: "Confirm email",
       url,
