@@ -1,6 +1,6 @@
 # Engineering notes
 
-How the system is put together and why. Sections 4 to 11 describe the app as built; open questions are in [DECISIONS.md](../decisions/DECISIONS.md).
+How the system is put together and why. Sections 4 to 11 describe the app as built; the main choices are in [DECISIONS.md](../decisions/DECISIONS.md).
 
 ---
 
@@ -162,7 +162,7 @@ question + last 4 turns
                     counts, grades, scores and timings, never text       (services/chat.ts)
 ```
 
-The browser receives Server-Sent Events: one `status` per stage, then `done` with the saved message (or `error`). Tokens are deliberately not streamed: a streamed sentence could be withdrawn by step 5.
+The browser receives Server-Sent Events: one `status` per stage, `draft` pieces while the answer is written, then `done` with the checked, saved message (or `error`). A draft is unchecked: its markers show as plain numbers, it is never saved, and `draft_discarded` removes it if step 5 fails.
 
 **Why hybrid search?** Vector search finds meaning ("ending the agreement" for "termination notice"). Full-text search finds what vectors miss: clause numbers, names, exact figures. RRF merges the two rankings without weights to tune.
 
