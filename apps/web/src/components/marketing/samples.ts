@@ -1,34 +1,38 @@
 /**
- * Demo content for the homepage, taken from the repo's own fictional samples (/samples, generated
- * by apps/api/scripts/make-samples.ts) and the eval questions, so every scene shows what the
- * product really does with those files.
+ * Demo content for the homepage and auth pages: one fictional research paper (and the files around
+ * it) used by every scene, so the numbers agree wherever they appear. The quote, the answer, the
+ * table and the brief all come from the same passage below; change them together.
  */
-export const LEASE = {
-  file: "harbor-lease-v2.pdf",
-  header: "Harbor Point Properties · Residential lease",
-  clauseTitle: "4. Late Payment",
-  before: "Rent received after the fifth business day of the month incurs a ",
-  quote: "late fee of $75 for each day it remains unpaid",
-  after: ", up to a maximum of $600 per month.",
+export const PAPER = {
+  file: "sleep-study-v2.pdf",
+  title: "Later school start times and teen sleep: a 12-week trial",
+  section: "3.2 Sleep duration",
+  before: "Compared with the standard schedule, students in the later-start group ",
+  quote: "slept a mean of 34 minutes longer per night",
+  after: " (95% CI 27 to 41), with no change in bedtime.",
   table: [
-    ["Days late", "Fee per day", "Monthly cap"],
-    ["1 to 5", "$0", "$0"],
-    ["6 or more", "$75", "$600"],
+    ["Group", "Mean sleep", "Students"],
+    ["Standard start, 8:00", "7 h 08 min", "212"],
+    ["Later start, 8:50", "7 h 42 min", "198"],
   ],
-  page: 1,
-  pages: 2,
+  page: 6,
+  pages: 14,
 } as const;
 
-export const QUESTION = "What is the late fee if rent is paid late?";
+/** The other files on the desk. Names only; their text is never quoted. */
+export const LIBRARY = {
+  review: "literature-review.docx",
+  notes: "lab-notes.md",
+  scan: "survey-scan.jpg",
+  methods: "methods-appendix.pdf",
+} as const;
 
-export const ANSWER =
-  "$75 for each day the rent stays unpaid after the fifth business day, up to $600 a month.";
+export const QUESTION = "How much longer did students sleep with the later start?";
+
+export const ANSWER = "34 minutes more per night on average, and their bedtimes didn't change.";
 
 export const FOLLOW_UPS = [
-  "What does a returned payment cost?",
-  "When is rent due each month?",
-  "Can the landlord raise the rent?",
+  "How many students took part?",
+  "How was sleep measured?",
+  "What were the study's limitations?",
 ] as const;
-
-/** An eval question the samples can't answer: the lease never names an early-termination fee. */
-export const UNANSWERABLE = "What is the fee for breaking the lease early?";

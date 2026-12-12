@@ -1,49 +1,27 @@
 "use client";
 
-import { DesktopIcon, MoonIcon, SunIcon } from "@phosphor-icons/react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient, useSession } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
 import { SettingsRow, SettingsSection } from "./section";
+import { type SettingOption, SettingSelect } from "./setting-select";
 
-const THEMES = [
-  { value: "light", label: "Light", icon: SunIcon },
-  { value: "dark", label: "Dark", icon: MoonIcon },
-  { value: "system", label: "Match my device", icon: DesktopIcon },
-] as const;
+const THEMES: SettingOption<"light" | "dark" | "system">[] = [
+  { value: "system", label: "System", description: "Match your device" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
 
-function ThemeCards() {
+function ThemeSelect() {
   const { theme = "system", setTheme } = useTheme();
-  // The stored theme is only known in the browser; render a neutral state until then.
+  // The stored theme is only known in the browser; show "System" until then.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  return (
-    <fieldset className="grid grid-cols-3 gap-2 sm:w-[26rem]">
-      <legend className="sr-only">Theme</legend>
-      {THEMES.map((t) => {
-        const active = mounted && theme === t.value;
-        return (
-          <button
-            key={t.value}
-            type="button"
-            aria-pressed={active}
-            onClick={() => setTheme(t.value)}
-            className={cn(
-              "flex flex-col items-center gap-2 rounded-xl border px-2 py-3 text-center transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
-              active && "border-primary bg-primary-soft/50 text-primary hover:bg-primary-soft/50",
-            )}
-          >
-            <t.icon weight={active ? "fill" : "regular"} className="size-5" />
-            <span className="text-sm font-medium">{t.label}</span>
-          </button>
-        );
-      })}
-    </fieldset>
-  );
+  const value = mounted && (theme === "light" || theme === "dark") ? theme : "system";
+  return <SettingSelect id="theme" value={value} options={THEMES} onChange={setTheme} />;
 }
 
 function NameForm() {
@@ -56,7 +34,7 @@ function NameForm() {
   const changed = trimmed !== current && trimmed.length > 0;
   return (
     <form
-      className="flex w-full gap-2 sm:w-[26rem]"
+      className="flex w-full gap-2 sm:w-72"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!changed || trimmed.length > 80) return;
@@ -88,18 +66,16 @@ function NameForm() {
 export function GeneralTab() {
   return (
     <div className="space-y-6">
-      <SettingsSection title="Profile">
+      <SettingsSection>
+        <SettingsRow label="Theme" htmlFor="theme" description="Saved in this browser.">
+          <ThemeSelect />
+        </SettingsRow>
         <SettingsRow
           label="Your name"
           htmlFor="display-name"
           description="Shown in the sidebar and on emails we send you."
         >
           <NameForm />
-        </SettingsRow>
-      </SettingsSection>
-      <SettingsSection title="Appearance" description="Saved in this browser.">
-        <SettingsRow label="Theme">
-          <ThemeCards />
         </SettingsRow>
       </SettingsSection>
     </div>

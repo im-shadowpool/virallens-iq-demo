@@ -15,15 +15,22 @@ export function useUploads(spaceId?: string) {
   const versionInput = useRef<HTMLInputElement>(null);
   const versionTarget = useRef<Pick<DocumentSummary, "id" | "title"> | null>(null);
 
+  /** Upload into the library, or straight into a space (`target`, else the hook's space). */
   const uploadFiles = useCallback(
-    (files: File[]) => {
+    (files: File[], target?: { id: string; name: string }) => {
       const { ok, rejected } = precheck(files);
       for (const r of rejected) toast.error(`${r.filename}: ${r.reason}`);
       if (!ok.length) return;
-      const label = ok.length === 1 ? `Uploading ${ok[0]?.name}` : `Uploading ${ok.length} files`;
+      const into = target ? ` to ${target.name}` : "";
+      const label =
+        ok.length === 1 ? `Uploading ${ok[0]?.name}${into}` : `Uploading ${ok.length} files${into}`;
       setState({ label, progress: 0 });
       upload.mutate(
-        { files: ok, spaceId, onProgress: (progress) => setState({ label, progress }) },
+        {
+          files: ok,
+          spaceId: target?.id ?? spaceId,
+          onProgress: (progress) => setState({ label, progress }),
+        },
         {
           onSuccess: (res) => {
             for (const r of res.rejected) toast.error(`${r.filename}: ${r.reason}`);

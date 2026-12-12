@@ -1,8 +1,9 @@
 "use client";
 
-import { EnvelopeSimpleIcon, LockSimpleIcon, SealCheckIcon } from "@phosphor-icons/react/ssr";
+import { EnvelopeSimpleIcon, LockSimpleIcon, ScanIcon } from "@phosphor-icons/react/ssr";
 import { usePathname } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
+import { LIBRARY, PAPER } from "@/components/marketing/samples";
 import { Cite, InkLines, Marker, Sheet, Stamp } from "@/components/site/paper";
 
 const i = (n: number, extra?: Record<string, string>) => ({ "--i": n, ...extra }) as CSSProperties;
@@ -42,7 +43,7 @@ export function AuthProps() {
       <p
         data-intro="rise"
         style={i(5)}
-        className="absolute right-0 bottom-0 left-0 text-center font-display text-2xl font-semibold tracking-[-0.02em] text-cream"
+        className="absolute right-0 bottom-0 left-0 text-center font-display text-2xl font-semibold tracking-[-0.02em] text-ink"
       >
         {caption}
       </p>
@@ -58,7 +59,7 @@ function Library() {
           data-intro="deal"
           style={i(0, { "--deal-r": "-12deg" })}
           className="aspect-[1/1.25] -rotate-[8deg]"
-          header={<span>handbook.md</span>}
+          header={<span>{LIBRARY.notes}</span>}
         >
           <InkLines widths={[80, 92, 66, 88, 74, 90]} />
         </Sheet>
@@ -68,7 +69,7 @@ function Library() {
           data-intro="deal"
           style={i(1, { "--deal-r": "12deg" })}
           className="aspect-[1/1.25] rotate-[6deg]"
-          header={<span className="ml-auto">clinic-scan.pdf</span>}
+          header={<span className="ml-auto">{LIBRARY.scan}</span>}
         >
           <span className="relative block">
             <InkLines widths={[86, 70, 92]} />
@@ -81,12 +82,13 @@ function Library() {
           data-intro="deal"
           style={i(2, { "--deal-r": "3deg" })}
           className="rotate-[1deg] p-6"
-          header={<span>harbor-lease-v2.pdf</span>}
+          header={<span>{PAPER.file}</span>}
         >
-          <p className="font-paper font-semibold">4. Late Payment</p>
+          <p className="font-paper font-semibold">{PAPER.section}</p>
           <p className="mt-1.5 font-paper text-[15px] leading-relaxed text-ink/80">
-            ...incurs a <Marker data-intro="mark">late fee of $75 for each day</Marker>
-            <Cite n={1} /> it remains unpaid...
+            ...students in the later-start group <Marker data-intro="mark">{PAPER.quote}</Marker>
+            <Cite n={1} />
+            ...
           </p>
         </Sheet>
       </div>
@@ -144,7 +146,8 @@ function FirstSheet() {
       </Sheet>
       <div className="absolute -right-8 -bottom-8" data-intro="pop" style={i(8)}>
         <span className="flex items-center gap-2 rounded-full bg-sheet px-4 py-2.5 text-ink shadow-[var(--shadow-sheet-lift)]">
-          <SealCheckIcon weight="fill" className="size-5 text-indigo" />5 GB of private storage
+          <ScanIcon weight="bold" className="size-5 text-indigo" />
+          Scans read with OCR
         </span>
       </div>
     </div>
@@ -182,7 +185,7 @@ function Envelope({
         data-intro="deal"
         style={i(0, { "--deal-r": "0deg" })}
         viewBox="0 0 460 200"
-        className="absolute bottom-0 left-0 w-full drop-shadow-[0_24px_30px_rgb(12_10_20/0.35)]"
+        className="absolute bottom-0 left-0 w-full drop-shadow-[0_24px_30px_rgb(42_31_92/0.22)]"
       >
         <path
           d="M0 14 Q0 0 14 0 L446 0 Q460 0 460 14 L460 186 Q460 200 446 200 L14 200 Q0 200 0 186Z"

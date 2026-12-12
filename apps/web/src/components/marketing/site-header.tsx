@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,9 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const header = useRef<HTMLElement>(null);
+  // Section links point into the homepage; from the auth pages they go there first.
+  const onHome = usePathname().replace(/\/$/, "") === "";
+  const nav = NAV.map((item) => ({ ...item, href: onHome ? item.href : `/${item.href}` }));
 
   // Hide on scroll down, show on scroll up. Writes a data attribute only when the direction flips.
   useEffect(() => {
@@ -64,18 +68,18 @@ export function SiteHeader() {
     <header
       ref={header}
       data-hidden="false"
-      className="pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-3 transition-transform duration-500 ease-(--ease-expo) data-[hidden=true]:max-md:-translate-y-[120%] md:pt-4"
+      className="pointer-events-none fixed inset-x-0 top-0 z-30 px-3 pt-3 transition-transform duration-500 ease-(--ease-expo) data-[hidden=true]:max-md:-translate-y-[120%] md:px-10 md:pt-4"
     >
-      <div className="pointer-events-auto mx-auto flex h-16 max-w-[1080px] items-center gap-2 rounded-full bg-sheet/92 pr-2 pl-5 shadow-[0_1px_0_rgb(20_17_42/0.05),0_10px_30px_-14px_rgb(42_31_92/0.3)] ring-1 ring-ink/8 backdrop-blur-md">
+      <div className="pointer-events-auto mx-auto flex h-16 max-w-[1200px] items-center gap-2 rounded-full bg-sheet/92 pr-2 pl-5 shadow-[0_1px_0_rgb(20_17_42/0.05),0_10px_30px_-14px_rgb(42_31_92/0.3)] ring-1 ring-ink/8 backdrop-blur-md">
         <Link
           href="/"
           aria-label="ViralLens IQ home"
-          className="mr-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo"
+          className="mr-auto flex items-center self-stretch rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo"
         >
           <Logo />
         </Link>
         <nav aria-label="Main" className="hidden items-center md:flex">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <a
               key={item.href}
               href={item.href}
@@ -125,7 +129,7 @@ export function SiteHeader() {
         className="pointer-events-auto fixed inset-0 -z-10 flex flex-col bg-cream px-6 pt-28 pb-8 md:hidden"
       >
         <nav aria-label="Mobile" className="flex flex-col">
-          {[...NAV, { href: "/sign-in", label: "Sign in" }].map((item, i) => (
+          {[...nav, { href: "/sign-in", label: "Sign in" }].map((item, i) => (
             <span key={item.href} className="overflow-hidden border-b border-ink/10">
               <a
                 href={item.href}

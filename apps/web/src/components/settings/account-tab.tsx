@@ -13,18 +13,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PasswordInput } from "@/components/auth/password-input";
 import { formatBytes } from "@/components/library/format";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { useStorage } from "@/hooks/use-account";
@@ -133,12 +125,13 @@ function DeleteAccount({ email, hasPassword }: { email: string; hasPassword: boo
   return (
     <>
       <Button variant="destructive" onClick={() => setOpen(true)}>
-        Delete my account
+        Delete
       </Button>
-      <AlertDialog
+      <Modal
         open={open}
+        size="sm"
+        dismissible={!busy}
         onOpenChange={(o) => {
-          if (busy) return;
           setOpen(o);
           if (!o) {
             setTyped("");
@@ -147,42 +140,44 @@ function DeleteAccount({ email, hasPassword }: { email: string; hasPassword: boo
           }
         }}
       >
-        <AlertDialogContent>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!confirmed || (hasPassword && !password)) return;
-              setBusy(true);
-              setError(null);
-              const res = await authClient.deleteUser(hasPassword ? { password } : {});
-              if (res.error) {
-                setBusy(false);
-                setError(
-                  res.error.code === "INVALID_PASSWORD"
-                    ? "That password isn't right."
-                    : res.error.code === "SESSION_EXPIRED"
-                      ? "For your safety, sign out and sign in again, then delete your account within a day."
-                      : res.error.message ||
-                        "We couldn't delete your account. Nothing was removed; please try again.",
-                );
-                return;
-              }
-              qc.clear();
-              toast.success("Your account and everything in it has been deleted.");
-              router.replace("/");
-            }}
-            className="grid gap-4"
-          >
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete your account?</AlertDialogTitle>
-              <AlertDialogDescription className="text-base">
+        <form
+          className="contents"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!confirmed || (hasPassword && !password)) return;
+            setBusy(true);
+            setError(null);
+            const res = await authClient.deleteUser(hasPassword ? { password } : {});
+            if (res.error) {
+              setBusy(false);
+              setError(
+                res.error.code === "INVALID_PASSWORD"
+                  ? "That password isn't right."
+                  : res.error.code === "SESSION_EXPIRED"
+                    ? "For your safety, sign out and sign in again, then delete your account within a day."
+                    : res.error.message ||
+                      "We couldn't delete your account. Nothing was removed; please try again.",
+              );
+              return;
+            }
+            qc.clear();
+            toast.success("Your account and everything in it has been deleted.");
+            router.replace("/");
+          }}
+        >
+          <ModalHeader
+            title="Delete your account?"
+            description={
+              <>
                 This permanently erases your account and everything in it:
                 {storage.data
                   ? ` ${storage.data.documentCount} ${storage.data.documentCount === 1 ? "document" : "documents"} (${formatBytes(storage.data.usedBytes)}),`
                   : " your documents,"}{" "}
                 every version, chat, space, note and setting. It can't be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
+              </>
+            }
+          />
+          <ModalBody className="grid gap-4 py-3">
             <div className="grid gap-1.5">
               <label htmlFor="confirm-email">
                 Type <strong className="font-semibold break-all">{email}</strong> to confirm
@@ -213,27 +208,27 @@ function DeleteAccount({ email, hasPassword }: { email: string; hasPassword: boo
                 {error}
               </p>
             ) : null}
-            <AlertDialogFooter>
-              <AlertDialogCancel type="button" disabled={busy}>
-                Keep my account
-              </AlertDialogCancel>
-              <Button
-                type="submit"
-                variant="destructive"
-                disabled={busy || !confirmed || (hasPassword && !password)}
-              >
-                {busy ? (
-                  <>
-                    <Spinner /> Deleting everything…
-                  </>
-                ) : (
-                  "Delete forever"
-                )}
-              </Button>
-            </AlertDialogFooter>
-          </form>
-        </AlertDialogContent>
-      </AlertDialog>
+          </ModalBody>
+          <ModalFooter className="pt-4">
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+              Keep my account
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={busy || !confirmed || (hasPassword && !password)}
+            >
+              {busy ? (
+                <>
+                  <Spinner /> Deleting everything…
+                </>
+              ) : (
+                "Delete forever"
+              )}
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
     </>
   );
 }
@@ -249,12 +244,12 @@ export function AccountTab() {
   const hasGoogle = methods.data?.includes("google") ?? false;
 
   return (
-    <div className="space-y-6">
-      <SettingsSection title="Account">
+    <div className="space-y-8">
+      <SettingsSection>
         <SettingsRow label="Email">
           {user ? (
-            <span className="flex items-center gap-2">
-              <span className="break-all">{user.email}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate">{user.email}</span>
               {user.emailVerified ? (
                 <Badge variant="secondary" className="gap-1">
                   <CheckCircleIcon weight="fill" className="text-success" /> Verified
@@ -325,27 +320,25 @@ export function AccountTab() {
         </SettingsRow>
       </SettingsSection>
 
-      <section className="rounded-2xl border border-destructive/40 bg-card">
-        <header className="border-b border-destructive/20 px-5 py-4">
-          <h3 className="flex items-center gap-2 font-semibold text-destructive">
+      <SettingsSection
+        danger
+        title={
+          <>
             <WarningIcon weight="fill" /> Danger zone
-          </h3>
-        </header>
-        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-          <div>
-            <p className="font-medium">Delete my account</p>
-            <p className="text-muted-foreground">
-              Removes your files from storage first, then every chat, note, space and setting, then
-              the account itself.
-            </p>
-          </div>
+          </>
+        }
+      >
+        <SettingsRow
+          label="Delete my account"
+          description="Removes your files from storage first, then every chat, note, space and setting, then the account itself."
+        >
           {user && !methods.isPending ? (
             <DeleteAccount email={user.email} hasPassword={hasPassword} />
           ) : (
-            <Skeleton className="h-9 w-40" />
+            <Skeleton className="h-8 w-32 rounded-full" />
           )}
-        </div>
-      </section>
+        </SettingsRow>
+      </SettingsSection>
     </div>
   );
 }

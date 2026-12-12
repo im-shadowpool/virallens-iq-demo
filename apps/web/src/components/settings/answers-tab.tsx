@@ -1,8 +1,8 @@
 "use client";
 
-import { FilesIcon, GlobeHemisphereWestIcon } from "@phosphor-icons/react";
 import {
   type AnswerLength,
+  type AnswerMode,
   LANGUAGES,
   type LanguageCode,
   PERSONAL_INSTRUCTIONS_MAX,
@@ -10,35 +10,28 @@ import {
 } from "@viq/shared";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { LENGTHS } from "@/components/chat/answer-options";
 import { Button } from "@/components/ui/button";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSettings, useUpdateSettings } from "@/hooks/use-account";
-import { cn } from "@/lib/utils";
+import { useAnswerMode } from "@/hooks/use-answer-mode";
 import { SettingsRow, SettingsSection } from "./section";
+import { type SettingOption, SettingSelect } from "./setting-select";
 
-const LENGTHS: { value: AnswerLength; label: string; description: string }[] = [
-  { value: "concise", label: "Concise", description: "The answer in a sentence or two." },
-  {
-    value: "balanced",
-    label: "Balanced",
-    description: "The answer plus the context that matters.",
-  },
-  {
-    value: "detailed",
-    label: "Detailed",
-    description: "Fuller explanations, conditions and next steps.",
-  },
-];
+const LENGTH_OPTIONS: SettingOption<AnswerLength>[] = LENGTHS.map((l) => ({
+  value: l.value,
+  label: l.label,
+  description: l.description,
+}));
+
+const LANGUAGE_OPTIONS: SettingOption<LanguageCode>[] = LANGUAGES.map((l) => ({
+  value: l.code,
+  label: l.native,
+  description: l.code === "en" ? undefined : l.name,
+  lang: l.code,
+}));
 
 function Instructions({ value }: { value: string }) {
   const save = useUpdateSettings();
@@ -47,7 +40,7 @@ function Instructions({ value }: { value: string }) {
   const changed = text.trim() !== value;
   return (
     <form
-      className="space-y-3 px-5 py-4"
+      className="space-y-2.5 py-3.5"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate(
@@ -59,10 +52,8 @@ function Instructions({ value }: { value: string }) {
         );
       }}
     >
-      <label htmlFor="personal-instructions" className="font-medium">
-        How should answers be written for you?
-      </label>
-      <p className="text-muted-foreground">
+      <label htmlFor="personal-instructions">How should answers be written for you?</label>
+      <p className="text-sm text-muted-foreground">
         For example: "I'm a tenant, not a lawyer. Explain terms simply." These shape tone and focus;
         they never let answers go beyond your documents.
       </p>
@@ -70,7 +61,7 @@ function Instructions({ value }: { value: string }) {
         id="personal-instructions"
         value={text}
         maxLength={PERSONAL_INSTRUCTIONS_MAX}
-        rows={4}
+        rows={3}
         onChange={(e) => setText(e.target.value)}
         placeholder="Anything answers should keep in mind about you"
       />
@@ -78,7 +69,7 @@ function Instructions({ value }: { value: string }) {
         <span className="text-sm text-muted-foreground tabular-nums">
           {text.length}/{PERSONAL_INSTRUCTIONS_MAX}
         </span>
-        <Button type="submit" variant="outline" disabled={!changed || save.isPending}>
+        <Button type="submit" size="sm" disabled={!changed || save.isPending}>
           {save.isPending ? "Saving…" : "Save instructions"}
         </Button>
       </div>
@@ -89,6 +80,7 @@ function Instructions({ value }: { value: string }) {
 export function AnswersTab() {
   const { data, isPending, error, refetch } = useSettings();
   const save = useUpdateSettings();
+  const [mode, setMode] = useAnswerMode();
   const set = (patch: Partial<UserSettings>) =>
     save.mutate(patch, { onError: (e) => toast.error(e.message || "Couldn't save. Try again.") });
 
@@ -110,90 +102,52 @@ export function AnswersTab() {
     );
 
   const s = data.settings;
+  const modes: SettingOption<AnswerMode>[] = [
+    {
+      value: "documents",
+      label: "Documents",
+      description: "Only your documents, every claim cited and checked",
+    },
+    {
+      value: "research",
+      label: data.capabilities.webResearch ? "Research" : "Research (not available now)",
+      description: "Your documents first, then a separate web section with links",
+    },
+  ];
   return (
     <div className="space-y-6">
-      <SettingsSection
-        title="Answer modes"
-        description="Pick a mode in the question box, next to the microphone."
-      >
-        <div className="grid gap-3 px-5 py-4 sm:grid-cols-2">
-          <div className="rounded-xl bg-muted/50 p-4">
-            <p className="flex items-center gap-2 font-medium">
-              <FilesIcon className="size-5 text-primary" /> Documents
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              Answers only from your documents. Every claim is cited and its quote checked word for
-              word. If the documents don't say, you get no answer instead of a guess.
-            </p>
-          </div>
-          <div className="rounded-xl bg-muted/50 p-4">
-            <p className="flex items-center gap-2 font-medium">
-              <GlobeHemisphereWestIcon className="size-5 text-primary" /> Research
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              The same checked answer first, then a separate "Beyond your documents" section from
-              the web, with links. Only your question is searched, never your documents' text.
-              {data.capabilities.webResearch ? "" : " Not available right now."}
-            </p>
-          </div>
-        </div>
-      </SettingsSection>
-
-      <SettingsSection title="Answers">
+      <SettingsSection>
+        <SettingsRow
+          label="Answer mode"
+          htmlFor="answer-mode"
+          description="You can also switch it in the question box."
+        >
+          <SettingSelect id="answer-mode" value={mode} options={modes} onChange={setMode} />
+        </SettingsRow>
         <SettingsRow
           label="Language"
           htmlFor="answer-language"
-          description="Answers and new notes are written in this language. Quotes stay in the document's own words."
+          description="For answers and new notes. Quotes stay in the document's own words."
         >
-          <Select value={s.language} onValueChange={(v) => set({ language: v as LanguageCode })}>
-            <SelectTrigger id="answer-language" className="w-full sm:w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {LANGUAGES.map((l) => (
-                <SelectItem key={l.code} value={l.code}>
-                  <span lang={l.code}>{l.native}</span>
-                  {l.code !== "en" ? (
-                    <span className="text-muted-foreground">· {l.name}</span>
-                  ) : null}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SettingSelect
+            id="answer-language"
+            value={s.language}
+            options={LANGUAGE_OPTIONS}
+            onChange={(v) => set({ language: v })}
+          />
         </SettingsRow>
-        <div className="px-5 py-4">
-          <p id="length-label" className="font-medium">
-            Answer length
-          </p>
-          <RadioGroup
-            aria-labelledby="length-label"
+        <SettingsRow label="Answer length" htmlFor="answer-length">
+          <SettingSelect
+            id="answer-length"
             value={s.answerLength}
-            onValueChange={(v) => set({ answerLength: v as AnswerLength })}
-            className="mt-3 grid gap-2 sm:grid-cols-3"
-          >
-            {LENGTHS.map((l) => (
-              <label
-                key={l.value}
-                htmlFor={`length-${l.value}`}
-                className={cn(
-                  "flex cursor-pointer gap-3 rounded-xl border p-3.5 transition-colors hover:bg-muted/60",
-                  s.answerLength === l.value &&
-                    "border-primary bg-primary-soft/40 hover:bg-primary-soft/40",
-                )}
-              >
-                <RadioGroupItem id={`length-${l.value}`} value={l.value} className="mt-1" />
-                <span>
-                  <span className="block font-medium">{l.label}</span>
-                  <span className="block text-sm text-muted-foreground">{l.description}</span>
-                </span>
-              </label>
-            ))}
-          </RadioGroup>
-        </div>
+            options={LENGTH_OPTIONS}
+            onChange={(v) => set({ answerLength: v })}
+          />
+        </SettingsRow>
         <SettingsRow
           label="Tables and visuals"
           htmlFor="rich-answers"
-          description="Comparisons come as tables, and key figures, dates or steps as a small chart. Every figure is checked against its source."
+          description="Comparisons as tables; key figures, dates or steps as a small chart."
         >
           <Switch
             id="rich-answers"

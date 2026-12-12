@@ -58,6 +58,7 @@ export function useDeleteAllChats() {
     mutationFn: () => api<{ deleted: number }>("/api/chat/conversations", { method: "DELETE" }),
     onSuccess: () => {
       qc.setQueryData(chatKeys.list, []);
+      qc.setQueryData(chatKeys.archived, []);
       qc.removeQueries({ queryKey: ["conversations"], type: "inactive" });
     },
   });

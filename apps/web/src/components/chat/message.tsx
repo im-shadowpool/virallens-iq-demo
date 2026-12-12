@@ -9,16 +9,20 @@ import {
   CopyIcon,
   FileTextIcon,
   MagnifyingGlassIcon,
+  SpeakerHighIcon,
+  StopIcon,
   TrashIcon,
   WarningCircleIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
 import type { MessageView } from "@viq/shared";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Collapse } from "@/components/ui/collapse";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { VisualBlock } from "@/components/visuals/visual-block";
+import { useReadAloud } from "@/hooks/use-read-aloud";
 import { cn } from "@/lib/utils";
 import { CitationChip, displayQuote, pageLabel } from "./citation-chip";
 import { ResearchBlock } from "./research-block";
@@ -26,12 +30,39 @@ import { RichText } from "./rich-text";
 import { DoneSteps } from "./thinking";
 import type { SourceSelection } from "./types";
 
-export function UserMessage({ content }: { content: string }) {
+/**
+ * A question in the thread. When `from` is given (it was just sent), it rises out of the
+ * question box to its place, so you can see where your words went.
+ */
+export function UserMessage({ content, from }: { content: string; from?: DOMRect | null }) {
+  const bubble = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const el = bubble.current;
+    if (!el || !from || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.style.opacity = "0";
+    // Measure after the thread has scrolled to the new message (parent effects run later).
+    const raf = requestAnimationFrame(() => {
+      const to = el.getBoundingClientRect();
+      const dx = Math.min(0, from.right - 56 - to.right);
+      const dy = from.top + 8 - to.top;
+      el.style.opacity = "";
+      el.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px) scale(0.94)`, opacity: 0.35 },
+          { opacity: 1, offset: 0.45 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 650, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+      );
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [from]);
   return (
-    <div className="flex justify-end animate-in fade-in-0 motion-reduce:animate-none">
+    <div className="flex justify-end">
       <p
+        ref={bubble}
         dir="auto"
-        className="max-w-[85%] rounded-3xl bg-muted px-4 py-2.5 whitespace-pre-wrap text-foreground"
+        className="max-w-[85%] origin-bottom-right rounded-3xl bg-muted px-4 py-2.5 whitespace-pre-wrap text-foreground"
       >
         {content}
       </p>
@@ -49,7 +80,7 @@ function SourcesList({
   onSelect: (s: SourceSelection) => void;
 }) {
   return (
-    <ul className="mt-2 grid grid-cols-1 gap-1.5 animate-in fade-in-0 slide-in-from-top-1 motion-reduce:animate-none">
+    <ul className="grid grid-cols-1 gap-1.5 pt-2">
       {message.citations.map((c) => {
         const isActive = active === `${message.id}:${c.marker}`;
         const ok = c.verified && !c.deleted;
@@ -125,12 +156,9 @@ export function FollowUps({
 }) {
   if (!questions.length) return null;
   return (
-    <ul
-      aria-label="Suggested follow-up questions"
-      className="mt-5 divide-y border-y animate-in fade-in-0 duration-500 motion-reduce:animate-none"
-    >
-      {questions.slice(0, 3).map((q) => (
-        <li key={q}>
+    <ul aria-label="Suggested follow-up questions" className="mt-5 divide-y border-y">
+      {questions.slice(0, 3).map((q, i) => (
+        <li key={q} className="answer-in" style={{ "--i": i + 3 } as React.CSSProperties}>
           <button
             type="button"
             disabled={disabled}
@@ -167,6 +195,7 @@ function Actions({
 }) {
   const [copied, setCopied] = useState(false);
   const n = message.citations.length;
+  const voice = useReadAloud(message.id, plainText(message));
   return (
     <div className="mt-3 flex items-center gap-1 text-muted-foreground">
       <Tooltip>
@@ -190,6 +219,23 @@ function Actions({
         </TooltipTrigger>
         <TooltipContent>{copied ? "Copied" : "Copy"}</TooltipContent>
       </Tooltip>
+      {voice.supported ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={voice.speaking ? "Stop reading" : "Read aloud"}
+              aria-pressed={voice.speaking}
+              onClick={voice.toggle}
+              className={cn(voice.speaking && "text-primary")}
+            >
+              {voice.speaking ? <StopIcon weight="fill" /> : <SpeakerHighIcon />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{voice.speaking ? "Stop" : "Read aloud"}</TooltipContent>
+        </Tooltip>
+      ) : null}
       {n ? (
         <Button
           variant="ghost"
@@ -199,7 +245,12 @@ function Actions({
           className="gap-1.5 text-base text-muted-foreground"
         >
           {n === 1 ? "1 source" : `${n} sources`}
-          <CaretDownIcon className={cn("transition-transform", sourcesOpen && "rotate-180")} />
+          <CaretDownIcon
+            className={cn(
+              "transition-transform duration-300 ease-out-expo",
+              sourcesOpen && "rotate-180",
+            )}
+          />
         </Button>
       ) : null}
     </div>
@@ -212,8 +263,11 @@ export function AssistantMessage({
   onSelect,
   onRetry,
   followUps,
+  fresh = false,
 }: {
   message: MessageView;
+  /** Just arrived: the parts fade in from a soft blur, one after another. */
+  fresh?: boolean;
   active: string | null;
   onSelect: (s: SourceSelection) => void;
   onRetry?: () => void;
@@ -221,6 +275,8 @@ export function AssistantMessage({
   followUps?: React.ReactNode;
 }) {
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const enter = (i: number) =>
+    fresh ? { className: "answer-in", style: { "--i": i } as React.CSSProperties } : {};
 
   if (message.outcome === "error") {
     return (
@@ -241,7 +297,7 @@ export function AssistantMessage({
 
   if (message.outcome === "abstained") {
     return (
-      <div className="animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none">
+      <div {...enter(0)}>
         {message.steps ? <DoneSteps steps={message.steps} outcome="abstained" /> : null}
         <div className="flex gap-3">
           <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
@@ -302,9 +358,13 @@ export function AssistantMessage({
     ? Number(active.slice(message.id.length + 1))
     : null;
   return (
-    <div className="animate-in fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none">
-      {message.steps ? <DoneSteps steps={message.steps} outcome="answered" /> : null}
-      <div className="leading-7">
+    <div>
+      {message.steps ? (
+        <div {...enter(0)}>
+          <DoneSteps steps={message.steps} outcome="answered" />
+        </div>
+      ) : null}
+      <div className="leading-7" {...enter(1)}>
         <RichText
           text={message.content}
           citations={message.citations}
@@ -313,28 +373,40 @@ export function AssistantMessage({
         />
       </div>
       {message.visual ? (
-        <VisualBlock
-          className="mt-4"
-          visual={message.visual}
-          renderRef={(item) => {
-            const c = message.citations.find((x) => x.marker === item.marker);
-            return c ? (
-              <CitationChip
-                citation={c}
-                active={activeMarker === c.marker}
-                onSelect={() => onSelect({ kind: "citation", messageId: message.id, citation: c })}
-              />
-            ) : null;
-          }}
-        />
+        <div {...enter(2)}>
+          <VisualBlock
+            className="mt-4"
+            visual={message.visual}
+            renderRef={(item) => {
+              const c = message.citations.find((x) => x.marker === item.marker);
+              return c ? (
+                <CitationChip
+                  citation={c}
+                  active={activeMarker === c.marker}
+                  onSelect={() =>
+                    onSelect({ kind: "citation", messageId: message.id, citation: c })
+                  }
+                />
+              ) : null;
+            }}
+          />
+        </div>
       ) : null}
-      {message.research ? <ResearchBlock research={message.research} /> : null}
-      <Actions
-        message={message}
-        sourcesOpen={sourcesOpen}
-        onToggleSources={() => setSourcesOpen((o) => !o)}
-      />
-      {sourcesOpen ? <SourcesList message={message} active={active} onSelect={onSelect} /> : null}
+      {message.research ? (
+        <div {...enter(3)}>
+          <ResearchBlock research={message.research} />
+        </div>
+      ) : null}
+      <div {...enter(3)}>
+        <Actions
+          message={message}
+          sourcesOpen={sourcesOpen}
+          onToggleSources={() => setSourcesOpen((o) => !o)}
+        />
+      </div>
+      <Collapse open={sourcesOpen}>
+        <SourcesList message={message} active={active} onSelect={onSelect} />
+      </Collapse>
       {followUps}
     </div>
   );

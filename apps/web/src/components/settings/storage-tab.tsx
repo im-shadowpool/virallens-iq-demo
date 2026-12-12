@@ -3,9 +3,7 @@
 import { ArrowClockwiseIcon, CloudCheckIcon, LockKeyIcon, TrashIcon } from "@phosphor-icons/react";
 import { type StorageKind, UPLOAD_LIMITS } from "@viq/shared";
 import Link from "next/link";
-import { useState } from "react";
-import { DeleteDialog } from "@/components/library/delete-dialog";
-import { FileIcon } from "@/components/library/file-icon";
+import { useShell } from "@/components/app/shell-context";
 import { formatBytes } from "@/components/library/format";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,9 +22,7 @@ const KIND_LABEL: Record<StorageKind, string> = {
 
 export function StorageTab() {
   const { data, isPending, error, refetch, isRefetching } = useStorage();
-  const [deleting, setDeleting] = useState<{ id: string; title: string; versions: number } | null>(
-    null,
-  );
+  const { closeSettings } = useShell();
 
   if (isPending)
     return (
@@ -50,16 +46,16 @@ export function StorageTab() {
   const maxKind = Math.max(...data.byKind.map((k) => k.bytes), 1);
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border bg-card p-5 sm:p-6">
+    <div className="space-y-8">
+      <section className="pt-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="flex items-center gap-2 font-semibold">
-              <CloudCheckIcon weight="duotone" className="size-6 text-primary" /> Your private cloud
+            <p className="flex items-center gap-2 text-muted-foreground">
+              <CloudCheckIcon weight="duotone" className="size-5 text-primary" /> Your private cloud
             </p>
-            <p className="mt-3 text-4xl font-semibold tracking-tight">
+            <p className="mt-1.5 text-3xl font-semibold tracking-tight">
               {formatBytes(data.usedBytes)}
-              <span className="text-xl font-normal text-muted-foreground">
+              <span className="text-lg font-normal text-muted-foreground">
                 {" "}
                 of {formatBytes(data.quotaBytes)}
               </span>
@@ -69,7 +65,7 @@ export function StorageTab() {
             <ArrowClockwiseIcon /> Refresh
           </Button>
         </div>
-        <MeterBar share={share} className="mt-5 h-2.5" />
+        <MeterBar share={share} className="mt-4 h-2" />
         <p className="mt-2 text-muted-foreground">
           {formatBytes(free)} free · {data.documentCount}{" "}
           {data.documentCount === 1 ? "document" : "documents"} · {data.fileCount}{" "}
@@ -80,7 +76,7 @@ export function StorageTab() {
             You're close to your 5 GB. Delete documents you no longer need to make room.
           </p>
         ) : null}
-        <ul className="mt-5 grid gap-2 text-muted-foreground sm:grid-cols-2">
+        <ul className="mt-5 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
           <li className="flex gap-2">
             <LockKeyIcon className="mt-1 size-4 shrink-0 text-primary" /> Files sit in a private,
             encrypted bucket. Only you can open them, through links that expire in 5 minutes.
@@ -94,15 +90,19 @@ export function StorageTab() {
 
       <SettingsSection title="What's using space">
         {data.byKind.length === 0 ? (
-          <p className="px-5 py-6 text-muted-foreground">
+          <p className="py-6 text-muted-foreground">
             Nothing yet.{" "}
-            <Link href="/app" className="text-primary underline-offset-4 hover:underline">
+            <Link
+              href="/app"
+              onClick={closeSettings}
+              className="text-primary underline-offset-4 hover:underline"
+            >
               Upload your first document
             </Link>
             . Files up to {UPLOAD_LIMITS.maxFileBytes / 1024 / 1024} MB each.
           </p>
         ) : (
-          <ul className="space-y-3 px-5 py-4">
+          <ul className="space-y-3 pt-3">
             {data.byKind.map((k) => (
               <li
                 key={k.kind}
@@ -124,58 +124,6 @@ export function StorageTab() {
           </ul>
         )}
       </SettingsSection>
-
-      {data.largest.length ? (
-        <SettingsSection
-          title="Largest documents"
-          description="All versions of each document together."
-        >
-          <ul>
-            {data.largest.map((d) => (
-              <li
-                key={d.documentId}
-                className="flex items-center gap-3 border-b px-5 py-3 last:border-b-0"
-              >
-                <FileIcon mimeType={d.mimeType} className="size-9" />
-                <div className="min-w-0 flex-1">
-                  <Link
-                    href={`/app/documents?id=${d.documentId}`}
-                    className="block truncate font-medium underline-offset-4 hover:underline"
-                  >
-                    {d.title}
-                  </Link>
-                  <span className="text-sm text-muted-foreground">
-                    {formatBytes(d.bytes)}
-                    {d.versions > 1 ? ` · ${d.versions} versions` : ""}
-                  </span>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${d.title}`}
-                  onClick={() =>
-                    setDeleting({ id: d.documentId, title: d.title, versions: d.versions })
-                  }
-                >
-                  <TrashIcon />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </SettingsSection>
-      ) : null}
-
-      {deleting ? (
-        <DeleteDialog
-          doc={{ id: deleting.id, title: deleting.title, versionCount: deleting.versions }}
-          open
-          onOpenChange={(o) => !o && setDeleting(null)}
-          onDeleted={() => {
-            setDeleting(null);
-            void refetch();
-          }}
-        />
-      ) : null}
     </div>
   );
 }

@@ -1,25 +1,25 @@
 "use client";
 
-import { ArrowClockwiseIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import {
+  ArrowClockwiseIcon,
+  NotePencilIcon,
+  SidebarSimpleIcon,
+  WarningCircleIcon,
+} from "@phosphor-icons/react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
+import { SettingsDialog } from "@/components/settings/settings-view";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { useSession } from "@/lib/auth-client";
 import { AppSidebar } from "./app-sidebar";
-
-const TITLES: Record<string, string> = {
-  "/app": "Library",
-  "/app/ask": "Ask",
-  "/app/settings": "Settings",
-  "/app/notes": "Notes",
-};
+import { ShellProvider, useShell } from "./shell-context";
 
 function ConnectionError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="grid min-h-[60dvh] place-items-center p-6">
-      <div className="max-w-sm text-center">
+      <div className="max-w-sm text-center rise">
         <WarningCircleIcon size={40} weight="duotone" className="mx-auto text-warning" />
         <h2 className="mt-4 text-xl font-semibold">We can't reach ViralLens IQ</h2>
         <p className="mt-2 text-muted-foreground">
@@ -31,6 +31,29 @@ function ConnectionError({ onRetry }: { onRetry: () => void }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Phones only: the sidebar is a drawer there, so something has to open it. Shows the page's
+ * name and a new-chat shortcut. On larger screens the sidebar holds its own toggle and there is
+ * no top bar at all.
+ */
+function PhoneBar() {
+  const { toggleSidebar } = useSidebar();
+  const { title } = useShell();
+  return (
+    <header className="sticky top-0 z-30 flex h-12 items-center gap-1 border-b bg-background/85 px-2 backdrop-blur md:hidden">
+      <Button variant="ghost" size="icon-sm" onClick={toggleSidebar} aria-label="Open sidebar">
+        <SidebarSimpleIcon className="size-[18px]" />
+      </Button>
+      <p className="min-w-0 flex-1 truncate px-1 font-medium">{title ?? "ViralLens IQ"}</p>
+      <Button variant="ghost" size="icon-sm" asChild>
+        <Link href="/app/ask" aria-label="New chat">
+          <NotePencilIcon className="size-[18px]" />
+        </Link>
+      </Button>
+    </header>
   );
 }
 
@@ -51,24 +74,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [isPending, error, data, router, pathname]);
 
   return (
-    <SidebarProvider>
-      <AppSidebar user={data?.user} />
-      <SidebarInset>
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-5" />
-          <h1 className="font-medium">
-            {TITLES[pathname] ??
-              (pathname.startsWith("/app/documents")
-                ? "Document"
-                : pathname.startsWith("/app/spaces")
-                  ? "Spaces"
-                  : "ViralLens IQ")}
-          </h1>
-        </header>
-        {error ? <ConnectionError onRetry={() => refetch()} /> : null}
-        <div className={error ? "hidden" : "flex-1"}>{children}</div>
-      </SidebarInset>
-    </SidebarProvider>
+    <ShellProvider>
+      <SidebarProvider>
+        <AppSidebar user={data?.user} />
+        <SidebarInset className="min-w-0">
+          <PhoneBar />
+          {error ? <ConnectionError onRetry={() => refetch()} /> : null}
+          <div className={error ? "hidden" : "flex min-h-0 flex-1 flex-col"}>{children}</div>
+        </SidebarInset>
+        <SettingsDialog />
+      </SidebarProvider>
+    </ShellProvider>
   );
 }

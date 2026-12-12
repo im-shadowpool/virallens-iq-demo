@@ -1,16 +1,20 @@
 "use client";
 
+import { SealCheckIcon } from "@phosphor-icons/react/ssr";
+import type { CSSProperties, ReactNode } from "react";
 import { useRef } from "react";
-import { Cite, InkLines, Marker, Sheet, Stamp } from "@/components/site/paper";
+import { Cite, FileTag, InkLines, Marker, Sheet } from "@/components/site/paper";
 import { gsap, MQ, useGSAP } from "@/lib/motion";
-import { AnswerCard } from "./answer-card";
+import { cn } from "@/lib/utils";
 import { CtaLink } from "./cta-link";
-import { ANSWER, LEASE, QUESTION } from "./samples";
+import { LIBRARY, PAPER } from "./samples";
+
+const at = (i: number, extra?: Record<string, string>) => ({ "--i": i, ...extra }) as CSSProperties;
 
 /**
- * First viewport: the promise on the left, the proof on the right. A stack of real sample pages,
- * the cited clause highlighted, and the checked answer that quotes it. The entrance is CSS (plays
- * once at first paint). Scrolling away fans the pages apart while the next sheet slides over.
+ * First viewport: the promise centred, and a fan of research files resting along the bottom edge.
+ * The copy rises in first, then the pages are dealt (CSS, so it plays at first paint). Scrolling
+ * away lifts the pages and fades them out, outer ones first, while the indigo band slides over.
  */
 export function Hero() {
   const root = useRef<HTMLElement>(null);
@@ -22,24 +26,40 @@ export function Hero() {
         const scrub = {
           trigger: root.current,
           start: "top top",
-          end: "bottom top",
+          end: "75% top",
           scrub: true,
         } as const;
-        // Pages drift apart at different speeds: depth, and a hint the stack is made of real pages.
-        gsap.to("[data-depth]", {
-          yPercent: (_i, el: HTMLElement) => Number(el.dataset.depth) * -1,
+        // Pages drift up and apart, the outer ones leaving first, then fade out.
+        gsap.to("[data-hero-doc]", {
+          yPercent: -18,
+          xPercent: (_i, el: HTMLElement) => Number(el.dataset.spread ?? 0),
           rotation: (_i, el: HTMLElement) => Number(el.dataset.turn ?? 0),
-          ease: "none",
+          opacity: 0,
+          ease: "power1.in",
+          stagger: { each: 0.06, from: "edges" },
           scrollTrigger: scrub,
         });
-        // The hero settles back as the indigo page covers it.
-        gsap.to("[data-hero-body]", {
+        // The copy settles back as the indigo band covers it.
+        gsap.to("[data-hero-copy]", {
           scale: 0.94,
-          transformOrigin: "50% 30%",
           ease: "none",
-          scrollTrigger: scrub,
+          scrollTrigger: {
+            trigger: root.current,
+            start: "top top",
+            end: "bottom top",
+            scrub: true,
+          },
         });
-        gsap.to("[data-hero-dim]", { opacity: 0.28, ease: "none", scrollTrigger: scrub });
+        gsap.to("[data-hero-dim]", {
+          opacity: 0.24,
+          ease: "none",
+          scrollTrigger: {
+            trigger: root.current,
+            start: "top top",
+            end: "bottom top",
+            scrub: true,
+          },
+        });
       });
     },
     { scope: root },
@@ -49,55 +69,51 @@ export function Hero() {
     <section
       ref={root}
       aria-labelledby="hero-title"
-      className="relative top-0 overflow-clip stage:sticky stage:h-[100svh]"
+      className="relative top-0 flex min-h-[100svh] flex-col overflow-clip stage:sticky stage:h-[100svh]"
     >
-      {/* Atmosphere only: the brand's indigo, violet and coral as a soft light behind the pages. */}
+      {/* Atmosphere only: indigo and violet light rising from behind the pages. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(42%_48%_at_76%_42%,rgb(124_42_232/0.16),transparent_70%),radial-gradient(30%_34%_at_86%_70%,rgb(251_100_67/0.13),transparent_70%),radial-gradient(38%_42%_at_64%_22%,rgb(50_1_198/0.12),transparent_72%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(48%_42%_at_50%_100%,rgb(124_42_232/0.16),transparent_72%),radial-gradient(40%_36%_at_50%_86%,rgb(50_1_198/0.1),transparent_70%)]"
       />
-      <div
-        data-hero-body
-        className="relative mx-auto grid grid-cols-[minmax(0,1fr)] h-full max-w-[1360px] items-center gap-14 px-5 pt-28 pb-16 md:px-10 lg:grid-cols-[1.2fr_1fr] lg:gap-10 lg:pt-24 lg:pb-10"
-      >
-        <div className="max-w-[700px]">
-          <h1
-            id="hero-title"
-            className="font-display text-[clamp(2.6rem,4.5vw,4.6rem)] leading-[1.02] font-semibold tracking-[-0.04em] text-ink"
-          >
-            <span data-intro="rise" className="block" style={{ "--i": 0 } as React.CSSProperties}>
-              Ask your documents.
-            </span>
-            <span
-              data-intro="rise"
-              className="block text-indigo"
-              style={{ "--i": 1 } as React.CSSProperties}
-            >
-              Check every answer.
-            </span>
-          </h1>
-          <p
-            data-intro="rise"
-            style={{ "--i": 2 } as React.CSSProperties}
-            className="mt-7 max-w-[46ch] text-lg leading-relaxed text-pretty text-ink-soft md:text-xl"
-          >
-            Upload contracts, policies and reports, then ask in plain words. Every answer points to
-            the exact line it came from.
-          </p>
-          <div
-            data-intro="rise"
-            style={{ "--i": 3 } as React.CSSProperties}
-            className="mt-9 flex flex-wrap items-center gap-3"
-          >
-            <CtaLink href="/sign-up">Start free</CtaLink>
-            <CtaLink href="#how" variant="secondary">
-              See how it works
-            </CtaLink>
-          </div>
-        </div>
 
-        <HeroStack />
+      <div
+        data-hero-copy
+        className="relative mx-auto flex w-full max-w-[1280px] flex-col items-center px-5 pt-32 text-center md:px-10 md:pt-36 stage:pt-[clamp(7.5rem,17svh,10.5rem)]"
+      >
+        <h1
+          id="hero-title"
+          className="font-display text-[clamp(2.6rem,5.4vw,5.2rem)] leading-[1.02] font-semibold tracking-[-0.04em] text-balance text-ink"
+        >
+          <span data-intro="rise" className="block" style={at(0)}>
+            Ask your documents.
+          </span>
+          <span data-intro="rise" className="block text-indigo" style={at(1)}>
+            Check every answer.
+          </span>
+        </h1>
+        <p
+          data-intro="rise"
+          style={at(2)}
+          className="mt-6 max-w-[50ch] text-lg leading-relaxed text-pretty text-ink-soft md:text-xl"
+        >
+          Upload papers, reports and contracts, then ask in plain words. Every answer points to the
+          exact line it came from.
+        </p>
+        <div
+          data-intro="rise"
+          style={at(3)}
+          className="mt-8 flex flex-wrap items-center justify-center gap-3"
+        >
+          <CtaLink href="/sign-up">Start free</CtaLink>
+          <CtaLink href="#how" variant="secondary">
+            See how it works
+          </CtaLink>
+        </div>
       </div>
+
+      <HeroDocs />
+
       <div
         aria-hidden
         data-hero-dim
@@ -107,85 +123,162 @@ export function Hero() {
   );
 }
 
-function HeroStack() {
+/** One page in the fan: placed by the outer box, moved by GSAP, dealt in by CSS. */
+function Doc({
+  x,
+  top,
+  turn,
+  spread,
+  deal,
+  className,
+  children,
+}: {
+  x: string;
+  top: string;
+  turn: number;
+  spread: number;
+  deal: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn("absolute", className)}
+      style={{ left: `calc(50% + ${x})`, top, transform: `translateX(-50%) rotate(${turn}deg)` }}
+    >
+      <div data-hero-doc data-spread={spread} data-turn={turn > 0 ? 4 : turn < 0 ? -4 : 0}>
+        <div
+          data-intro="deal"
+          style={at(4 + deal, { "--deal-r": `${turn * 1.6}deg`, "--deal-x": "0px" })}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HeroDocs() {
   return (
     <figure
-      aria-label="Sample: a lease page with the late-fee clause highlighted, and the checked answer that cites it"
-      className="relative mx-auto aspect-[1/1.42] w-full max-w-[560px] sm:aspect-square lg:max-w-[600px]"
+      aria-label={`Sample: a page of ${PAPER.file} with the cited sentence highlighted, among other research files`}
+      className="relative mx-auto mt-14 min-h-[300px] w-full max-w-[1280px] flex-1 sm:min-h-[340px] stage:mt-12 stage:min-h-[260px]"
     >
-      {/* Back pages: other files in the library. Their labels stay readable above the front page. */}
-      <div
-        data-depth="12"
-        data-turn="-3"
-        className="absolute top-[3%] left-[2%] hidden w-[58%] sm:block"
+      <Doc
+        x="-36%"
+        top="74px"
+        turn={-9}
+        spread={-30}
+        deal={0}
+        className="hidden w-[clamp(180px,18vw,250px)] md:block"
       >
         <Sheet
-          data-intro="deal"
-          style={{ "--i": 0, "--deal-r": "-9deg" } as React.CSSProperties}
-          className="aspect-[1/1.3] -rotate-[5deg]"
-          header={<span>clinic-scan.pdf</span>}
+          className="aspect-[1/1.3] p-5"
+          style={{ backgroundColor: "#f2ebdc" }}
+          header={<span className="truncate">{LIBRARY.scan}</span>}
         >
-          <div className="relative">
-            <InkLines widths={[72, 90, 84, 66]} />
+          <span className="relative block">
+            <InkLines widths={[74, 92, 84, 60]} />
             <span className="absolute -inset-x-2 -inset-y-1.5 rounded-[3px] border-[1.5px] border-dashed border-indigo/60" />
-          </div>
-          <InkLines className="mt-6" widths={[94, 80, 88, 70]} />
+          </span>
+          <span className="mt-5 grid grid-cols-3 gap-2" aria-hidden>
+            {Array.from({ length: 9 }, (_, n) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: static table cells
+                key={n}
+                className={cn("h-1.5 rounded-full", n < 3 ? "bg-ink/28" : "bg-ink/14")}
+              />
+            ))}
+          </span>
+          <span className="mt-5 block">
+            <FileTag>OCR</FileTag>
+          </span>
         </Sheet>
-      </div>
-      <div data-depth="22" data-turn="4" className="absolute top-0 right-0 hidden w-[60%] sm:block">
-        <Sheet
-          data-intro="deal"
-          style={{ "--i": 1, "--deal-r": "10deg" } as React.CSSProperties}
-          className="aspect-[1/1.3] rotate-[7deg]"
-          header={<span className="ml-auto">handbook.md</span>}
-        >
-          <InkLines widths={[86, 94, 70, 90, 62, 88, 76, 92, 58]} />
-        </Sheet>
-      </div>
+      </Doc>
 
-      {/* The cited page. */}
-      <div
-        data-depth="5"
-        data-turn="1"
-        className="absolute top-0 left-[2%] w-[94%] sm:top-[17%] sm:left-[16%] sm:w-[70%]"
+      <Doc
+        x="-19%"
+        top="28px"
+        turn={-4}
+        spread={-16}
+        deal={1}
+        className="w-[clamp(170px,22vw,290px)] max-sm:left-[18%]!"
       >
         <Sheet
-          data-intro="deal"
-          style={{ "--i": 2, "--deal-r": "4deg" } as React.CSSProperties}
-          className="rotate-[1.5deg] p-7"
+          className="aspect-[1/1.3] p-5"
+          header={<span className="truncate">{LIBRARY.review}</span>}
+        >
+          <p className="font-paper text-[15px] font-semibold">2. Prior work</p>
+          <InkLines className="mt-3" widths={[94, 86, 90, 72, 88, 64]} />
+        </Sheet>
+      </Doc>
+
+      <Doc
+        x="19%"
+        top="28px"
+        turn={4}
+        spread={16}
+        deal={2}
+        className="w-[clamp(170px,22vw,290px)] max-sm:left-[82%]!"
+      >
+        <Sheet
+          className="aspect-[1/1.3] p-5"
+          header={<span className="ml-auto truncate">{LIBRARY.methods}</span>}
+        >
+          <p className="font-paper text-[15px] font-semibold">A. Sleep diaries</p>
+          <InkLines className="mt-3" widths={[88, 94, 70, 90, 82, 58]} />
+        </Sheet>
+      </Doc>
+
+      <Doc
+        x="36%"
+        top="74px"
+        turn={9}
+        spread={30}
+        deal={3}
+        className="hidden w-[clamp(180px,18vw,250px)] md:block"
+      >
+        <Sheet className="aspect-[1/1.3] p-5" header={<span>{LIBRARY.notes}</span>}>
+          <p className="font-mono text-sm text-ink-soft"># Week 6 check-in</p>
+          <InkLines className="mt-3" widths={[80, 66, 90, 74]} />
+          <p className="mt-4 font-mono text-sm text-ink-soft">- diaries: 92% returned</p>
+        </Sheet>
+      </Doc>
+
+      {/* The cited page, in front. */}
+      <Doc x="0%" top="0px" turn={0} spread={0} deal={4} className="z-10 w-[min(86vw,470px)]">
+        <Sheet
+          className="min-h-[540px] p-6 sm:p-7"
           header={
             <>
-              <span className="truncate">{LEASE.file}</span>
-              <span className="shrink-0">p. {LEASE.page}</span>
+              <span className="truncate">{PAPER.file}</span>
+              <span className="shrink-0">
+                p. {PAPER.page} of {PAPER.pages}
+              </span>
             </>
           }
           dogEar
         >
-          <div className="flex items-start justify-between gap-3">
-            <p className="font-paper text-lg font-semibold">{LEASE.clauseTitle}</p>
-            <Stamp
-              data-intro="pop"
-              style={{ "--i": 0 } as React.CSSProperties}
-              className="-mt-1 shrink-0 rotate-[5deg] px-2 py-1"
-            >
-              Current version
-            </Stamp>
-          </div>
-          <p className="mt-2 font-paper text-[15px] leading-[1.65] text-ink/85">
-            {LEASE.before}
-            <Marker data-intro="mark">{LEASE.quote}</Marker>
+          <p className="font-paper text-lg leading-snug font-semibold">{PAPER.section}</p>
+          <p className="mt-2 font-paper text-[16px] leading-[1.65] text-ink/85">
+            {PAPER.before}
+            <Marker data-intro="mark">{PAPER.quote}</Marker>
             <Cite n={1} className="ml-1" />
-            {LEASE.after}
+            {PAPER.after}
           </p>
-          <table className="mt-4 hidden w-full font-paper text-[15px] sm:table">
+          <table className="mt-4 w-full font-paper text-[15px]">
             <tbody>
-              {[LEASE.table[0], LEASE.table[2]].map((row, r) => (
+              {PAPER.table.map((row, r) => (
                 <tr key={row[0]} className="border-b border-ink/10 last:border-0">
                   {row.map((cell, c) => (
                     <td
                       // biome-ignore lint/suspicious/noArrayIndexKey: fixed table columns
                       key={c}
-                      className={`py-1.5 pr-2 ${r === 0 ? "font-semibold" : "text-ink/80"}`}
+                      className={cn(
+                        "py-1.5 pr-2",
+                        r === 0 ? "font-semibold" : "text-ink/80",
+                        c === 2 && "text-right",
+                      )}
                     >
                       {cell}
                     </td>
@@ -195,22 +288,15 @@ function HeroStack() {
             </tbody>
           </table>
         </Sheet>
-      </div>
-
-      <div
-        data-depth="-6"
-        className="absolute right-0 bottom-0 w-[88%] sm:-bottom-[9%] sm:-left-[5%] sm:w-[62%] sm:min-w-[290px]"
-      >
-        <AnswerCard
-          data-intro="rise"
-          style={{ "--i": 6 } as React.CSSProperties}
-          question={QUESTION}
-          source={`p. ${LEASE.page}`}
+        <span
+          data-intro="pop"
+          style={at(0)}
+          className="absolute -top-4 -right-3 flex items-center gap-1.5 rounded-full bg-sheet py-1.5 pr-3.5 pl-2 text-sm text-ink shadow-[var(--shadow-sheet-lift)] ring-1 ring-ink/8 sm:-right-10"
         >
-          {ANSWER}
-          <Cite n={1} />
-        </AnswerCard>
-      </div>
+          <SealCheckIcon weight="fill" className="size-5 text-indigo" />
+          Quote found word for word
+        </span>
+      </Doc>
     </figure>
   );
 }

@@ -84,7 +84,14 @@ export function useSpeech(onText: (finalText: string, interim: string) => void) 
     setListening(true);
   }, []);
 
+  /** Stop and keep what was heard (the last words still arrive before `listening` turns off). */
   const stop = useCallback(() => rec.current?.stop(), []);
+  /** Stop and throw away what was heard. */
+  const cancel = useCallback(() => {
+    rec.current?.abort();
+    rec.current = null;
+    setListening(false);
+  }, []);
 
-  return { supported, listening, error, start, stop, clearError: () => setError(null) };
+  return { supported, listening, error, start, stop, cancel, clearError: () => setError(null) };
 }

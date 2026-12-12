@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 /*
  * The paper kit: sheets, highlighter marks, citation chips, stamps and greeked lines. Everything is
  * HTML and CSS (no images), so it stays sharp at any size and every word in it is real text.
- * Sample content is the repo's own fictional sample lease and handbook (see /samples).
+ * Sample content is the fictional research paper in components/marketing/samples.ts.
  */
 
 /** A page: grain, a crisp edge, an ink-tinted shadow, optional running header and page number. */

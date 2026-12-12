@@ -76,6 +76,19 @@ export function useSpaceDocuments(id: string) {
   });
 }
 
+/** Add or remove documents in any space (dropping a file on a folder, the ⋯ menu). */
+export function useSpaceMembership() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ spaceId, ...change }: { spaceId: string; add?: string[]; remove?: string[] }) =>
+      api<void>(`/api/spaces/${spaceId}/documents`, {
+        method: "POST",
+        body: JSON.stringify(change),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: spaceKeys.all }),
+  });
+}
+
 /** Save a web page as a document (optionally straight into a space). */
 export function useAddLink() {
   const qc = useQueryClient();

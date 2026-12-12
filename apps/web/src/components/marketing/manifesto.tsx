@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef } from "react";
-import { Cite, Marker } from "@/components/site/paper";
+import { Cite } from "@/components/site/paper";
 import { gsap, MQ, SplitText, useGSAP } from "@/lib/motion";
 
 /**
  * The thesis, read at the pace you scroll: words ink in one by one, and the phrase that matters is
- * highlighted and cited like any other claim the product makes. Phones and reduced motion get the
+ * highlighted (flat white on the indigo band) and cited like any other claim the product makes. Phones and reduced motion get the
  * finished sentence.
  */
 export function Manifesto() {
@@ -51,9 +51,9 @@ export function Manifesto() {
           className="mx-auto max-w-[1080px] font-display text-[clamp(2rem,4.3vw,4.1rem)] leading-[1.12] font-medium tracking-[-0.03em] text-cream"
         >
           A wrong answer is worse than no answer. So every sentence ViralLens IQ writes points to{" "}
-          <Marker data-mark className="text-ink">
+          <mark data-mark className="marker-white bg-transparent text-ink">
             the passage it came from
-          </Marker>
+          </mark>
           <span data-cite className="inline-block">
             <Cite n={1} className="ml-1.5 bg-cream text-[max(14px,0.4em)] text-indigo" />
           </span>

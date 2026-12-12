@@ -2,8 +2,8 @@
 
 import { CaretUpDownIcon, GearSixIcon, PaletteIcon, SignOutIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatedIcon } from "@/components/site/animated-icon";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { signOut } from "@/lib/auth-client";
+import { useShell } from "./shell-context";
 import { ThemeMenuItems } from "./theme-menu-items";
 
 type User = { name: string; email: string; image?: string | null };
@@ -36,12 +37,17 @@ function initials(name: string) {
 export function UserMenu({ user }: { user: User }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { openSettings } = useShell();
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
+            <SidebarMenuButton
+              size="lg"
+              tooltip="Account and settings"
+              className="data-[state=open]:bg-sidebar-accent"
+            >
               <Avatar className="size-8 rounded-lg">
                 {user.image ? <AvatarImage src={user.image} alt="" /> : null}
                 <AvatarFallback className="rounded-lg bg-primary-soft text-sm font-semibold text-primary">
@@ -52,7 +58,7 @@ export function UserMenu({ user }: { user: User }) {
                 <span className="truncate font-medium">{user.name}</span>
                 <span className="truncate text-sm text-muted-foreground">{user.email}</span>
               </span>
-              <CaretUpDownIcon className="ml-auto" />
+              <CaretUpDownIcon className="ml-auto text-sidebar-foreground/60" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -64,14 +70,12 @@ export function UserMenu({ user }: { user: User }) {
               {user.email}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link href="/app/settings">
-                <GearSixIcon /> Settings
-              </Link>
+            <DropdownMenuItem className="group" onSelect={() => openSettings()}>
+              <AnimatedIcon icon={GearSixIcon} motion="spin" size={16} /> Settings
             </DropdownMenuItem>
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <PaletteIcon /> Theme
+              <DropdownMenuSubTrigger className="group">
+                <AnimatedIcon icon={PaletteIcon} motion="wiggle" size={16} /> Theme
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <ThemeMenuItems />
@@ -79,13 +83,14 @@ export function UserMenu({ user }: { user: User }) {
             </DropdownMenuSub>
             <DropdownMenuSeparator />
             <DropdownMenuItem
+              className="group"
               onSelect={async () => {
                 await signOut();
                 queryClient.clear();
                 router.replace("/sign-in");
               }}
             >
-              <SignOutIcon /> Sign out
+              <AnimatedIcon icon={SignOutIcon} motion="exit" size={16} /> Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

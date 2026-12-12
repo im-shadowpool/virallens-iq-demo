@@ -10,6 +10,7 @@ import type {
   LanguageCode,
   MessageView,
   SourcePassage,
+  UpdateConversationInput,
 } from "@viq/shared";
 import { useCallback, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
@@ -17,6 +18,7 @@ import { streamQuestion } from "@/lib/chat-stream";
 
 export const chatKeys = {
   list: ["conversations"] as const,
+  archived: ["conversations", "archived"] as const,
   detail: (id: string) => ["conversations", id] as const,
   source: (chunkId: string) => ["source", chunkId] as const,
 };
@@ -28,6 +30,71 @@ export function useConversations() {
       api<{ conversations: ConversationSummary[] }>("/api/chat/conversations").then(
         (r) => r.conversations,
       ),
+  });
+}
+
+/** Settings › Data controls › Archived chats. */
+export function useArchivedConversations(enabled = true) {
+  return useQuery({
+    queryKey: chatKeys.archived,
+    queryFn: () =>
+      api<{ conversations: ConversationSummary[] }>("/api/chat/conversations?archived=true").then(
+        (r) => r.conversations,
+      ),
+    enabled,
+  });
+}
+
+/** Same order as the server: pinned first, then most recently updated. */
+const sidebarOrder = (a: ConversationSummary, b: ConversationSummary) =>
+  Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt);
+
+/**
+ * Rename, pin or archive. The sidebar changes at once (optimistic) and rolls back if the server
+ * says no.
+ */
+export function useUpdateConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...patch }: { id: string } & UpdateConversationInput) =>
+      api<ConversationSummary>(`/api/chat/conversations/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+    onMutate: async ({ id, ...patch }) => {
+      await qc.cancelQueries({ queryKey: chatKeys.list, exact: true });
+      const before = qc.getQueryData<ConversationSummary[]>(chatKeys.list);
+      if (before) {
+        const next = before
+          .map((c) =>
+            c.id === id
+              ? {
+                  ...c,
+                  ...(patch.title ? { title: patch.title } : {}),
+                  ...(patch.pinned !== undefined ? { pinned: patch.pinned } : {}),
+                  ...(patch.archived ? { archived: true, pinned: false } : {}),
+                }
+              : c,
+          )
+          .filter((c) => !c.archived)
+          .sort(sidebarOrder);
+        qc.setQueryData(chatKeys.list, next);
+      }
+      return { before };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(chatKeys.list, ctx.before);
+    },
+    onSuccess: (updated) => {
+      qc.setQueryData<ConversationDetail>(chatKeys.detail(updated.id), (old) =>
+        old ? { ...old, ...updated } : old,
+      );
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: chatKeys.list, exact: true });
+      void qc.invalidateQueries({ queryKey: chatKeys.archived });
+      void qc.invalidateQueries({ queryKey: ["spaces"] });
+    },
   });
 }
 
@@ -54,10 +121,10 @@ export function useDeleteConversation() {
   return useMutation({
     mutationFn: (id: string) => api<void>(`/api/chat/conversations/${id}`, { method: "DELETE" }),
     onSuccess: (_d, id) => {
-      qc.setQueryData<ConversationSummary[]>(chatKeys.list, (old) =>
-        old?.filter((c) => c.id !== id),
-      );
+      for (const key of [chatKeys.list, chatKeys.archived])
+        qc.setQueryData<ConversationSummary[]>(key, (old) => old?.filter((c) => c.id !== id));
       qc.removeQueries({ queryKey: chatKeys.detail(id) });
+      void qc.invalidateQueries({ queryKey: ["spaces"] });
     },
   });
 }
@@ -129,6 +196,8 @@ export function useAsk() {
               qc.setQueryData<ConversationDetail>(chatKeys.detail(convoId), (old) =>
                 old ? { ...old, messages: [...old.messages, userMsg, event.message] } : old,
               );
+              // Same render as the cache update, so the question never shows twice.
+              setPending(null);
             }
             if (event.type === "error") {
               // The server saved this turn as an error message; show it from history.

@@ -6,6 +6,7 @@ import {
   ArrowSquareOutIcon,
   ChatCircleTextIcon,
   FileArrowUpIcon,
+  NotebookIcon,
   SparkleIcon,
   TrashIcon,
   WarningCircleIcon,
@@ -15,6 +16,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { usePageTitle } from "@/components/app/shell-context";
 import { DocumentNotes } from "@/components/notes/document-notes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,6 +66,7 @@ export function DocumentView() {
   const retry = useRetryVersion();
   const uploads = useUploads();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  usePageTitle(doc?.title);
 
   if (id && isPending) {
     return (
@@ -110,7 +113,7 @@ export function DocumentView() {
   const brief = doc.brief;
 
   return (
-    <div className={cn(PAGE_WIDTH, "space-y-6 py-4 md:py-8")}>
+    <div className={cn(PAGE_WIDTH, "space-y-6 py-4 rise md:py-8")}>
       {uploads.versionPicker}
       <Link
         href="/app"
@@ -120,7 +123,7 @@ export function DocumentView() {
       </Link>
 
       <div className="flex flex-wrap items-start gap-4">
-        <DocIcon doc={doc} className="size-12" />
+        <DocIcon doc={doc} size="lg" />
         <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-semibold tracking-tight text-balance">{doc.title}</h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-muted-foreground">
@@ -153,6 +156,11 @@ export function DocumentView() {
             <Link href={`/app/ask?doc=${doc.id}`} aria-disabled={!doc.current}>
               <ChatCircleTextIcon /> Ask about this
             </Link>
+          </Button>
+          <Button asChild variant="outline" disabled={!doc.current}>
+            <a href="#notes">
+              <NotebookIcon /> Notes
+            </a>
           </Button>
           <Button
             variant="outline"

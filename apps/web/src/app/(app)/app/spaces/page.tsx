@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
-import { SpacesView } from "@/components/spaces/spaces-view";
+"use client";
 
-export const metadata: Metadata = { title: "Spaces" };
+import { Forward } from "@/components/app/redirect";
 
+/** Spaces are folders in the library now. */
 export default function SpacesPage() {
-  return <SpacesView />;
+  return <Forward to={(p) => (p.get("id") ? `/app?space=${p.get("id")}` : "/app")} />;
 }

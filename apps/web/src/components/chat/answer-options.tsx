@@ -7,7 +7,14 @@ import {
   GlobeHemisphereWestIcon,
   TranslateIcon,
 } from "@phosphor-icons/react";
-import { type AnswerMode, LANGUAGES, type LanguageCode, nativeLanguageName } from "@viq/shared";
+import {
+  type AnswerLength,
+  type AnswerMode,
+  LANGUAGES,
+  type LanguageCode,
+  nativeLanguageName,
+} from "@viq/shared";
+import { AnimatedIcon } from "@/components/site/animated-icon";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -61,11 +68,16 @@ export function ModePicker({
           disabled={disabled}
           aria-label={`Answer mode: ${current?.label}`}
           className={cn(
-            "h-9 gap-1.5 rounded-full px-2.5 text-base text-muted-foreground",
+            "group h-9 gap-1.5 rounded-full px-2.5 text-base text-muted-foreground",
             mode === "research" && "bg-primary-soft text-primary hover:bg-primary-soft",
           )}
         >
-          <Icon weight={mode === "research" ? "fill" : "regular"} />
+          <AnimatedIcon
+            icon={Icon}
+            motion={mode === "research" ? "spin" : "pop"}
+            size={16}
+            weight={mode === "research" ? "fill" : "regular"}
+          />
           <span className="hidden sm:inline">{current?.label}</span>
           <CaretDownIcon className="size-3.5" />
         </Button>
@@ -120,15 +132,18 @@ export function LanguagePicker({
           size="sm"
           disabled={disabled}
           aria-label={`Answer language: ${nativeLanguageName(language)}`}
-          className="h-9 gap-1.5 rounded-full px-2.5 text-base text-muted-foreground"
+          className="group h-9 gap-1.5 rounded-full px-2.5 text-base text-muted-foreground"
         >
-          <TranslateIcon />
+          <AnimatedIcon icon={TranslateIcon} motion="wiggle" size={16} />
           <span className={language === "en" ? "hidden sm:inline" : undefined}>
             {language === "en" ? "English" : nativeLanguageName(language)}
           </span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-[22rem] w-60 overflow-y-auto">
+      <DropdownMenuContent
+        align="end"
+        className="scrollbar-thin max-h-[min(22rem,var(--radix-dropdown-menu-content-available-height))] w-64 overflow-y-auto"
+      >
         <DropdownMenuLabel className="text-sm font-normal text-muted-foreground">
           Answer in
         </DropdownMenuLabel>
@@ -147,3 +162,13 @@ export function LanguagePicker({
     </DropdownMenu>
   );
 }
+
+export const LENGTHS: { value: AnswerLength; label: string; description: string }[] = [
+  { value: "concise", label: "Short", description: "The answer in a sentence or two." },
+  { value: "balanced", label: "Balanced", description: "The answer, plus a little context." },
+  {
+    value: "detailed",
+    label: "Detailed",
+    description: "Fuller context: conditions, exceptions, examples.",
+  },
+];

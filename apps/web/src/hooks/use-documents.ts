@@ -117,6 +117,54 @@ export function useRenameDocument() {
   });
 }
 
+/** Star or unstar a document. The star shows at once; a failure puts it back. */
+export function useStarDocument() {
+  const qc = useQueryClient();
+  const patch = (id: string, starred: boolean) =>
+    qc.setQueryData<DocumentSummary[]>(documentKeys.all, (old) =>
+      old?.map((d) => (d.id === id ? { ...d, starred } : d)),
+    );
+  return useMutation({
+    mutationFn: ({ id, starred }: { id: string; starred: boolean }) =>
+      api<void>(`/api/documents/${id}`, { method: "PATCH", body: JSON.stringify({ starred }) }),
+    onMutate: async ({ id, starred }) => {
+      await qc.cancelQueries({ queryKey: documentKeys.all, exact: true });
+      patch(id, starred);
+    },
+    onError: (_e, { id, starred }) => patch(id, !starred),
+    onSettled: () => qc.invalidateQueries({ queryKey: documentKeys.all }),
+  });
+}
+
+/**
+ * Move files into a space and out of any other, or back to the library (spaceId null). Like a
+ * folder: a file lives in one place. The card moves at once; a failure puts it back.
+ */
+export function useMoveDocuments() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { documentIds: string[]; spaceId: string | null }) =>
+      api<void>("/api/documents/move", { method: "POST", body: JSON.stringify(input) }),
+    onMutate: async ({ documentIds, spaceId }) => {
+      await qc.cancelQueries({ queryKey: documentKeys.all, exact: true });
+      const before = qc.getQueryData<DocumentSummary[]>(documentKeys.all);
+      qc.setQueryData<DocumentSummary[]>(documentKeys.all, (old) =>
+        old?.map((d) =>
+          documentIds.includes(d.id) ? { ...d, spaceIds: spaceId ? [spaceId] : [] } : d,
+        ),
+      );
+      return { before };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(documentKeys.all, ctx.before);
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: documentKeys.all });
+      void qc.invalidateQueries({ queryKey: ["spaces"] });
+    },
+  });
+}
+
 export function useRetryVersion() {
   const qc = useQueryClient();
   return useMutation({

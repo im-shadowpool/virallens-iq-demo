@@ -77,7 +77,7 @@ export function DocumentGrid({
           const on = picked ? picked.has(d.id) : true;
           const content = (
             <>
-              <DocIcon doc={d} className="size-9 rounded-lg" />
+              <DocIcon doc={d} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{d.title}</span>
                 <span className="flex items-center gap-1.5 truncate text-sm text-muted-foreground">

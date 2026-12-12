@@ -14,17 +14,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Forward } from "@/components/app/redirect";
+import { usePageTitle } from "@/components/app/shell-context";
 import { timeAgo } from "@/components/library/format";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -34,9 +26,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { ConfirmModal } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { downloadDocx, useCreateNote, useDeleteNote, useNote, useNotes } from "@/hooks/use-notes";
+import { downloadDocx, useCreateNote, useDeleteNote, useNote } from "@/hooks/use-notes";
 import { PAGE_WIDTH } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import { NoteDocument } from "./note-document";
@@ -110,6 +103,7 @@ function NoteDetailView({ id }: { id: string }) {
   const create = useCreateNote();
   const [confirm, setConfirm] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  usePageTitle(note ? (note.content?.title ?? note.title) : null);
 
   if (isPending)
     return (
@@ -136,7 +130,7 @@ function NoteDetailView({ id }: { id: string }) {
         </EmptyHeader>
         <EmptyContent className="flex-row justify-center">
           <Button variant="outline" asChild>
-            <Link href="/app/notes">All notes</Link>
+            <Link href="/app">Back to library</Link>
           </Button>
           {!missing ? <Button onClick={() => refetch()}>Try again</Button> : null}
         </EmptyContent>
@@ -235,105 +229,37 @@ function NoteDetailView({ id }: { id: string }) {
         <NoteDocument note={note} />
       )}
 
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete these notes?</AlertDialogTitle>
-            <AlertDialogDescription className="text-base">
-              The document itself stays. You can write new notes from it any time.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep them</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() =>
-                del.mutate(note.id, {
-                  onSuccess: () => {
-                    toast.success("Notes deleted.");
-                    router.replace("/app/notes");
-                  },
-                  onError: (e) => toast.error(e.message),
-                })
-              }
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmModal
+        open={confirm}
+        onOpenChange={setConfirm}
+        title="Delete these notes?"
+        description="The document itself stays. You can write new notes from it any time."
+        confirmLabel="Delete"
+        cancelLabel="Keep them"
+        destructive
+        busy={del.isPending}
+        onConfirm={() =>
+          del.mutate(note.id, {
+            onSuccess: () => {
+              setConfirm(false);
+              toast.success("Notes deleted.");
+              router.replace(`/app/documents?id=${note.documentId}`);
+            },
+            onError: (e) => toast.error(e.message),
+          })
+        }
+      />
     </div>
   );
 }
 
-function NotesList() {
-  const { data, isPending, error, refetch } = useNotes();
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight">Notes</h2>
-        <p className="mt-1 text-muted-foreground">
-          Short notes, summaries, study guides and visual summaries written from your documents, in
-          your language. Download any of them as PDF or Word.
-        </p>
-      </div>
-      {isPending ? (
-        <div
-          className="divide-y rounded-2xl border"
-          role="status"
-          aria-busy="true"
-          aria-label="Loading notes"
-        >
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3 p-4">
-              <Skeleton className="size-9 rounded-xl" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-3 w-1/3" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : error ? (
-        <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5">
-          <p>{error.message}</p>
-          <Button variant="outline" className="mt-3" onClick={() => refetch()}>
-            Try again
-          </Button>
-        </div>
-      ) : data.length === 0 ? (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <NotebookIcon />
-            </EmptyMedia>
-            <EmptyTitle>No notes yet</EmptyTitle>
-            <EmptyDescription>
-              Open a document from your library and choose "Create notes".
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button asChild>
-              <Link href="/app">Go to library</Link>
-            </Button>
-          </EmptyContent>
-        </Empty>
-      ) : (
-        <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
-          {data.map((n) => (
-            <NoteRow key={n.id} note={n} showDocument />
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
+/** One note. Notes have no list page of their own: they live in their document and its spaces. */
 export function NotesView() {
   const id = useSearchParams().get("id");
+  if (!id) return <Forward to={() => "/app"} />;
   return (
     <div className={cn(PAGE_WIDTH, "py-4 md:py-8")}>
-      {id ? <NoteDetailView id={id} /> : <NotesList />}
+      <NoteDetailView id={id} />
     </div>
   );
 }

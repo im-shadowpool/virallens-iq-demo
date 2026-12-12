@@ -1,11 +1,12 @@
 "use client";
 
-import { GlobeHemisphereWestIcon, SealCheckIcon } from "@phosphor-icons/react/ssr";
+import { SealCheckIcon } from "@phosphor-icons/react/ssr";
 import type { CSSProperties, ReactNode } from "react";
 import { useRef } from "react";
-import { Cite, InkLines, Marker, Sheet, Stamp } from "@/components/site/paper";
+import { Cite, InkLines, Marker, Sheet } from "@/components/site/paper";
 import { gsap, MQ, useGSAP } from "@/lib/motion";
 import { CtaLink } from "./cta-link";
+import { LIBRARY, PAPER } from "./samples";
 
 /** Where each piece of paper comes to rest around the headline (vw / vh from the centre). */
 type Card = { x: number; y: number; r: number; w: number; node: ReactNode };
@@ -15,11 +16,12 @@ const CARDS: Card[] = [
     x: -37,
     y: -27,
     r: -6,
-    w: 250,
+    w: 260,
     node: (
-      <Sheet className="p-4" header={<span>harbor-lease-v2.pdf</span>}>
+      <Sheet className="p-4" header={<span>{PAPER.file}</span>}>
         <p className="font-paper text-[15px] leading-snug">
-          ...a <Marker>late fee of $75 for each day</Marker> it remains unpaid...
+          ...students in the later-start group <Marker>slept a mean of 34 minutes longer</Marker>{" "}
+          per night...
         </p>
       </Sheet>
     ),
@@ -31,8 +33,9 @@ const CARDS: Card[] = [
     w: 260,
     node: (
       <div className="rounded-[16px] bg-sheet p-4 text-ink shadow-[var(--shadow-sheet-lift)] ring-1 ring-ink/8">
-        <p className="leading-snug font-medium">
-          $75 a day, up to $600 a month.
+        <p className="text-sm text-ink-soft">How much longer did they sleep?</p>
+        <p className="mt-1 leading-snug font-medium">
+          34 minutes more a night.
           <Cite n={1} />
         </p>
         <p className="mt-2 flex items-center gap-1.5 text-sm text-ink-soft">
@@ -47,7 +50,11 @@ const CARDS: Card[] = [
     r: 4,
     w: 220,
     node: (
-      <Sheet className="aspect-[1/1.05] p-4" style={{ backgroundColor: "#f2ebdc" }}>
+      <Sheet
+        className="aspect-[1/1.05] p-4"
+        style={{ backgroundColor: "#f2ebdc" }}
+        header={<span>{LIBRARY.scan}</span>}
+      >
         <span className="relative block">
           <InkLines widths={[80, 94, 70]} />
           <span className="absolute -inset-1.5 rounded-[3px] border-[1.5px] border-dashed border-indigo" />
@@ -58,14 +65,18 @@ const CARDS: Card[] = [
   },
   {
     x: 39,
-    y: 4,
+    y: 5,
     r: -5,
-    w: 290,
+    w: 270,
     node: (
-      <div className="grid place-items-center rounded-[16px] bg-sheet p-5 shadow-[var(--shadow-sheet-lift)] ring-1 ring-ink/8">
-        <Stamp tone="coral" className="-rotate-6 whitespace-nowrap">
-          No answer, on purpose
-        </Stamp>
+      <div className="flex flex-col items-end gap-2">
+        <p className="rounded-[14px] rounded-br-[4px] bg-indigo px-4 py-2.5 text-cream shadow-[var(--shadow-sheet)]">
+          How many students took part?
+        </p>
+        <p className="rounded-[14px] rounded-bl-[4px] bg-sheet px-4 py-2.5 text-ink shadow-[var(--shadow-sheet-lift)] ring-1 ring-ink/8">
+          410, ages 14 to 17.
+          <Cite n={2} />
+        </p>
       </div>
     ),
   },
@@ -75,10 +86,10 @@ const CARDS: Card[] = [
     r: -3,
     w: 250,
     node: (
-      <Sheet className="p-4" header={<span>Lease notes</span>}>
+      <Sheet className="p-4" header={<span>Sleep study notes</span>}>
         <ul className="list-disc pl-4 font-paper text-[15px] leading-snug marker:text-indigo">
-          <li>Rent $2,400, due on the 1st</li>
-          <li>60 days notice to end</li>
+          <li>12-week trial, 410 students</li>
+          <li>Bedtimes did not change</li>
         </ul>
       </Sheet>
     ),
@@ -87,25 +98,26 @@ const CARDS: Card[] = [
     x: 31,
     y: 31,
     r: 4,
-    w: 250,
+    w: 240,
     node: (
-      <div className="rounded-[16px] border border-dashed border-ink/25 bg-sheet p-4 text-ink shadow-[var(--shadow-sheet)]">
-        <p className="flex items-center gap-2 font-medium">
-          <GlobeHemisphereWestIcon className="size-5 text-indigo" /> Beyond your documents
+      <Sheet className="p-4" header={<span>{LIBRARY.review}</span>}>
+        <p className="font-paper text-[15px] font-semibold">
+          2. Prior work
+          <Cite n={3} />
         </p>
-        <InkLines className="mt-3" widths={[92, 70]} />
-      </div>
+        <InkLines className="mt-3" widths={[92, 76, 84]} />
+      </Sheet>
     ),
   },
   {
     x: -15,
     y: -33,
     r: 2,
-    w: 210,
+    w: 220,
     node: (
       <div className="rounded-[14px] bg-sheet px-4 py-3 text-ink shadow-[var(--shadow-sheet)] ring-1 ring-ink/8">
         <p lang="hi" className="leading-snug">
-          हर दिन $75 <Cite n={1} />
+          हर रात औसतन 34 मिनट ज़्यादा नींद <Cite n={1} />
         </p>
         <p className="mt-1 text-sm text-ink-soft">Answer in Hindi</p>
       </div>
@@ -115,18 +127,18 @@ const CARDS: Card[] = [
     x: 4,
     y: 41,
     r: -2,
-    w: 230,
+    w: 250,
     node: (
       <Sheet className="p-0">
         <table className="w-full font-paper text-[15px]">
           <tbody>
             <tr className="border-b border-ink/10">
-              <td className="px-3 py-1.5 font-semibold">Days late</td>
-              <td className="px-3 py-1.5 font-semibold">Fee per day</td>
+              <td className="px-3 py-1.5 font-semibold">Start time</td>
+              <td className="px-3 py-1.5 font-semibold">Mean sleep</td>
             </tr>
             <tr>
-              <td className="px-3 py-1.5">6 or more</td>
-              <td className="px-3 py-1.5">$75</td>
+              <td className="px-3 py-1.5">8:50</td>
+              <td className="px-3 py-1.5">7 h 42 min</td>
             </tr>
           </tbody>
         </table>
@@ -136,8 +148,8 @@ const CARDS: Card[] = [
 ];
 
 /**
- * The last word: pieces of paper from every scene fly in from the far distance as you scroll and
- * settle around the question. On phones and with reduced motion they are simply not shown, or
+ * The last word: documents and the answers drawn from them fly in from the far distance as you
+ * scroll and settle around the question. On phones and with reduced motion they are simply not shown, or
  * shown at rest, and the call to action stands on its own.
  */
 export function FinalCta() {
@@ -179,7 +191,7 @@ export function FinalCta() {
           <div
             aria-hidden
             data-cta-halo
-            className="pointer-events-none absolute top-1/2 left-1/2 size-[min(90vw,980px)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(124_42_232/0.22),rgb(50_1_198/0.1)_45%,rgb(251_100_67/0.08)_70%,transparent)]"
+            className="pointer-events-none absolute top-1/2 left-1/2 size-[min(90vw,980px)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(124_42_232/0.18),rgb(50_1_198/0.08)_50%,transparent)]"
           />
           <div
             aria-hidden
@@ -210,8 +222,8 @@ export function FinalCta() {
               Ready to ask your documents?
             </h2>
             <p className="mt-6 max-w-[40ch] text-lg leading-relaxed text-ink-soft">
-              Free during the preview, with 5 GB of private storage. Bring one file and one
-              question.
+              PDFs, Word files, web pages, even scans read with OCR. Bring one file and one
+              question; the answer shows you where it came from.
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
               <CtaLink href="/sign-up" size="lg">

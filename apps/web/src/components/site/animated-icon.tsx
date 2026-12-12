@@ -20,6 +20,7 @@ export type IconMotion =
   | "spin"
   | "blink"
   | "tilt"
+  | "slide"
   | "pop"
   | "exit"
   | "draw"

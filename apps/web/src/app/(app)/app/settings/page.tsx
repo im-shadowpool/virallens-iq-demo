@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
-import { SettingsView } from "@/components/settings/settings-view";
+"use client";
 
-export const metadata: Metadata = { title: "Settings" };
+import { Forward } from "@/components/app/redirect";
 
+/** Settings is a popup now: open it over the library, on the tab the link asked for. */
 export default function SettingsPage() {
-  return <SettingsView />;
+  return <Forward to={(p) => `/app?settings=${p.get("tab") ?? "general"}`} />;
 }

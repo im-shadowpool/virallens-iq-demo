@@ -2,8 +2,9 @@
 
 import { CloudCheckIcon } from "@phosphor-icons/react";
 import type { StorageUsage } from "@viq/shared";
-import Link from "next/link";
+import { useShell } from "@/components/app/shell-context";
 import { formatBytes } from "@/components/library/format";
+import { AnimatedIcon } from "@/components/site/animated-icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStorage } from "@/hooks/use-account";
 import { cn } from "@/lib/utils";
@@ -26,17 +27,20 @@ export function MeterBar({ share, className }: { share: number; className?: stri
   );
 }
 
-/** Sidebar footer: private cloud usage at a glance, linking to the storage settings. */
+/** Sidebar footer: private cloud usage at a glance; opens Settings › Storage. */
 export function SidebarStorage() {
   const { data, isPending, error } = useStorage();
+  const { openSettings } = useShell();
   if (error) return null;
   return (
-    <Link
-      href="/app/settings?tab=storage"
-      className="block rounded-lg px-2 py-2 transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring group-data-[collapsible=icon]:hidden"
+    <button
+      type="button"
+      onClick={() => openSettings("storage")}
+      className="group block w-full rounded-lg px-2 py-2 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring group-data-[collapsible=icon]/sidebar:hidden"
     >
       <span className="flex items-center gap-1.5 text-sm font-medium">
-        <CloudCheckIcon className="size-4 text-primary" /> Private storage
+        <AnimatedIcon icon={CloudCheckIcon} motion="pop" size={16} className="text-primary" />
+        Private storage
       </span>
       {isPending || !data ? (
         <Skeleton className="mt-2 h-1.5 w-full" />
@@ -48,6 +52,6 @@ export function SidebarStorage() {
           </span>
         </>
       )}
-    </Link>
+    </button>
   );
 }

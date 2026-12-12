@@ -6,9 +6,11 @@ import {
   type Icon,
   ListBulletsIcon,
   NotebookIcon,
+  PlusIcon,
   SparkleIcon,
 } from "@phosphor-icons/react";
 import {
+  type DocumentSummary,
   LANGUAGES,
   type LanguageCode,
   NOTE_KIND_INFO,
@@ -18,15 +20,9 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { DocIcon } from "@/components/library/file-icon";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import {
   Select,
   SelectContent,
@@ -48,34 +44,75 @@ const KIND_ICON: Record<NoteKind, Icon> = {
   visual: ChartBarIcon,
 };
 
-function CreateNotesDialog({
-  documentId,
+/**
+ * Pick a kind of notes and a language, then write them. From a document page the file is known;
+ * from a space, pick which file (`documents`).
+ */
+export function CreateNotesDialog({
+  documentId: fixedId,
+  documents,
+  initialKind = "notes",
   open,
   onOpenChange,
 }: {
-  documentId: string;
+  documentId?: string;
+  documents?: DocumentSummary[];
+  initialKind?: NoteKind;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
   const settings = useSettings();
   const create = useCreateNote();
   const router = useRouter();
-  const [kind, setKind] = useState<NoteKind>("notes");
+  const [kind, setKind] = useState<NoteKind>(initialKind);
   const [language, setLanguage] = useState<LanguageCode>("en");
+  const [picked, setPicked] = useState<string>("");
   const preferred = settings.data?.settings.language;
+  const ready = (documents ?? []).filter((d) => d.current);
+  const documentId = fixedId ?? picked;
   useEffect(() => {
-    if (open && preferred) setLanguage(preferred);
-  }, [open, preferred]);
+    if (!open) return;
+    setKind(initialKind);
+    if (preferred) setLanguage(preferred);
+  }, [open, preferred, initialKind]);
+  useEffect(() => {
+    if (open && !fixedId && !picked && ready[0]) setPicked(ready[0].id);
+  }, [open, fixedId, picked, ready]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Create notes</DialogTitle>
-          <DialogDescription className="text-base">
-            Written from this document only, with page numbers so you can check them.
-          </DialogDescription>
-        </DialogHeader>
+    <Modal open={open} onOpenChange={onOpenChange} size="lg">
+      <ModalHeader
+        icon={<NotebookIcon weight="duotone" className="size-5" />}
+        title="Create notes"
+        description="Written from one document only, with page numbers so you can check them."
+      />
+      <ModalBody className="space-y-5 py-3">
+        {fixedId ? null : (
+          <div className="grid gap-1.5">
+            <label htmlFor="note-document" className="font-medium">
+              From file
+            </label>
+            {ready.length ? (
+              <Select value={picked} onValueChange={setPicked}>
+                <SelectTrigger id="note-document" className="w-full">
+                  <SelectValue placeholder="Pick a file" />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {ready.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      <DocIcon doc={d} size="xs" />
+                      <span className="truncate">{d.title}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p className="text-muted-foreground">
+                No file here is ready yet. Notes can be made once one has been read.
+              </p>
+            )}
+          </div>
+        )}
         <fieldset className="grid gap-2 sm:grid-cols-2">
           <legend className="sr-only">Kind of notes</legend>
           {NOTE_KINDS.map((k) => {
@@ -129,51 +166,56 @@ function CreateNotesDialog({
             Notes in another language work like a translated summary of the document.
           </span>
         </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            disabled={create.isPending}
-            onClick={() =>
-              create.mutate(
-                { documentId, kind, language },
-                {
-                  onSuccess: (n) => {
-                    onOpenChange(false);
-                    router.push(`/app/notes?id=${n.id}`);
-                  },
-                  onError: (e) => toast.error(e.message),
+      </ModalBody>
+      <ModalFooter className="pt-4">
+        <Button variant="outline" onClick={() => onOpenChange(false)}>
+          Cancel
+        </Button>
+        <Button
+          disabled={create.isPending || !documentId}
+          onClick={() =>
+            create.mutate(
+              { documentId, kind, language },
+              {
+                onSuccess: (n) => {
+                  onOpenChange(false);
+                  router.push(`/app/notes?id=${n.id}`);
                 },
-              )
-            }
-          >
-            {create.isPending ? <Spinner /> : <NotebookIcon />} Create
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+                onError: (e) => toast.error(e.message),
+              },
+            )
+          }
+        >
+          {create.isPending ? <Spinner /> : <NotebookIcon />} Create
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }
 
-/** The Notes section on a document's page: what exists, and a way to make more. */
+/**
+ * The Notes section on a document's page: the notes made from it, and one click to make more.
+ * With none yet, the four kinds are laid out as choices so it's obvious what you can create.
+ */
 export function DocumentNotes({ documentId, ready }: { documentId: string; ready: boolean }) {
   const notes = useNotes(documentId);
-  const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState<NoteKind | null>(null);
   return (
-    <section className="rounded-2xl border bg-card">
+    <section id="notes" className="scroll-mt-6 rounded-2xl border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-3 p-6 pb-4">
         <div>
           <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
             Notes
           </h3>
           <p className="mt-1 text-muted-foreground">
-            Short notes, a summary, a study guide or a visual summary, as PDF or Word.
+            Short notes, a summary, a study guide or a visual summary. Download as PDF or Word.
           </p>
         </div>
-        <Button onClick={() => setOpen(true)} disabled={!ready}>
-          <NotebookIcon /> Create notes
-        </Button>
+        {notes.data?.length ? (
+          <Button onClick={() => setCreating("notes")} disabled={!ready}>
+            <NotebookIcon /> Create notes
+          </Button>
+        ) : null}
       </div>
       {notes.isPending ? (
         <div className="px-6 pb-6">
@@ -187,12 +229,45 @@ export function DocumentNotes({ documentId, ready }: { documentId: string; ready
             <NoteRow key={n.id} note={n} />
           ))}
         </ul>
+      ) : ready ? (
+        <ul className="grid gap-2 px-6 pb-6 sm:grid-cols-2">
+          {NOTE_KINDS.map((k, i) => {
+            const KIcon = KIND_ICON[k];
+            return (
+              <li key={k} className="rise" style={{ "--i": i } as React.CSSProperties}>
+                <button
+                  type="button"
+                  onClick={() => setCreating(k)}
+                  className="group flex h-full w-full gap-3 rounded-xl border p-3.5 text-left transition-[border-color,background-color] hover:border-primary/40 hover:bg-primary-soft/40 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+                    <KIcon weight="duotone" className="size-5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 font-medium">
+                      {NOTE_KIND_INFO[k].label}
+                      <PlusIcon className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {NOTE_KIND_INFO[k].description}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <p className="px-6 pb-6 text-muted-foreground">
-          {ready ? "None yet." : "Available once the document is ready."}
+          You can create notes once the document has been read.
         </p>
       )}
-      <CreateNotesDialog documentId={documentId} open={open} onOpenChange={setOpen} />
+      <CreateNotesDialog
+        documentId={documentId}
+        initialKind={creating ?? "notes"}
+        open={creating !== null}
+        onOpenChange={(o) => !o && setCreating(null)}
+      />
     </section>
   );
 }

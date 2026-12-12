@@ -6,17 +6,11 @@ import { toast } from "sonner";
 import { DocIcon } from "@/components/library/file-icon";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { useSpaceDocuments } from "@/hooks/use-spaces";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
+import { useMoveDocuments } from "@/hooks/use-documents";
+import { useSpaces } from "@/hooks/use-spaces";
 
-/** Pick documents already in the library to add to a space. */
+/** Pick files already in the library to move into a space. */
 export function AddDocumentsDialog({
   open,
   onOpenChange,
@@ -31,26 +25,27 @@ export function AddDocumentsDialog({
   inSpace: string[];
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const change = useSpaceDocuments(spaceId);
+  const move = useMoveDocuments();
+  const spaces = useSpaces();
   const available = library.filter((d) => !inSpace.includes(d.id));
+  const placeOf = (d: DocumentSummary) =>
+    spaces.data?.find((s) => d.spaceIds.includes(s.id))?.name ?? null;
 
   return (
-    <Dialog
+    <Modal
       open={open}
       onOpenChange={(o) => {
         if (o) setPicked(new Set());
         onOpenChange(o);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Add from your library</DialogTitle>
-          <DialogDescription>
-            Documents stay in your library; a space only points to them.
-          </DialogDescription>
-        </DialogHeader>
+      <ModalHeader
+        title="Move files here"
+        description="Files live in one place, like folders. Picking one from another space moves it out of there."
+      />
+      <ModalBody>
         {available.length ? (
-          <ul className="-mx-2 max-h-80 space-y-1 overflow-y-auto px-2 py-1">
+          <ul className="-mx-2 space-y-1 px-2 py-1">
             {available.map((d) => {
               const id = `pick-${d.id}`;
               return (
@@ -69,8 +64,13 @@ export function AddDocumentsDialog({
                         setPicked(next);
                       }}
                     />
-                    <DocIcon doc={d} className="size-9 rounded-lg" />
+                    <DocIcon doc={d} size="sm" />
                     <span className="min-w-0 flex-1 truncate">{d.title}</span>
+                    {placeOf(d) ? (
+                      <span className="max-w-[40%] shrink-0 truncate text-sm text-muted-foreground">
+                        in {placeOf(d)}
+                      </span>
+                    ) : null}
                   </label>
                 </li>
               );
@@ -78,29 +78,29 @@ export function AddDocumentsDialog({
           </ul>
         ) : (
           <p className="py-6 text-center text-muted-foreground">
-            Every document in your library is already in this space.
+            Every file in your library is already in this space.
           </p>
         )}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            disabled={!picked.size || change.isPending}
-            onClick={() =>
-              change.mutate(
-                { add: [...picked] },
-                {
-                  onSuccess: () => onOpenChange(false),
-                  onError: (error) => toast.error(error.message),
-                },
-              )
-            }
-          >
-            {picked.size > 1 ? `Add ${picked.size} documents` : "Add document"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </ModalBody>
+      <ModalFooter className="pt-4">
+        <Button variant="outline" onClick={() => onOpenChange(false)}>
+          Cancel
+        </Button>
+        <Button
+          disabled={!picked.size || move.isPending}
+          onClick={() =>
+            move.mutate(
+              { documentIds: [...picked], spaceId },
+              {
+                onSuccess: () => onOpenChange(false),
+                onError: (error) => toast.error(error.message),
+              },
+            )
+          }
+        >
+          {picked.size > 1 ? `Move ${picked.size} files here` : "Move here"}
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }

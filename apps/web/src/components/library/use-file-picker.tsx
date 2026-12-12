@@ -53,22 +53,30 @@ export function useFilePicker(onFiles: (files: File[]) => void, { multiple = tru
     const over = (e: DragEvent) => {
       if (hasFiles(e)) e.preventDefault();
     };
+    // Capture phase: runs even when a drop target (a space's folder) stops the event, so the
+    // overlay always goes away.
+    const reset = () => {
+      depth.current = 0;
+      setDragging(false);
+    };
     const drop = (e: DragEvent) => {
       if (!hasFiles(e)) return;
       e.preventDefault();
-      depth.current = 0;
-      setDragging(false);
       const files = Array.from(e.dataTransfer?.files ?? []);
       if (files.length) onFiles(multiple ? files : files.slice(0, 1));
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragleave", leave);
     window.addEventListener("dragover", over);
+    window.addEventListener("drop", reset, true);
+    window.addEventListener("dragend", reset);
     window.addEventListener("drop", drop);
     return () => {
       window.removeEventListener("dragenter", enter);
       window.removeEventListener("dragleave", leave);
       window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", reset, true);
+      window.removeEventListener("dragend", reset);
       window.removeEventListener("drop", drop);
     };
   }, [onFiles, multiple]);

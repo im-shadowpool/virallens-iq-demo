@@ -4,16 +4,9 @@ import { GlobeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/spinner";
 import { useAddLink } from "@/hooks/use-spaces";
 
@@ -32,46 +25,46 @@ export function AddLinkDialog({
   const add = useAddLink();
 
   return (
-    <Dialog
+    <Modal
       open={open}
+      dismissible={!add.isPending}
       onOpenChange={(o) => {
         if (o) {
           setUrl("");
           setError(null);
         }
-        if (!add.isPending) onOpenChange(o);
+        onOpenChange(o);
       }}
     >
-      <DialogContent className="sm:max-w-lg">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const value = url.trim();
-            if (!/^https?:\/\/\S+\.\S+/.test(value)) {
-              setError("Enter a full web address, like https://example.com/page.");
-              return;
-            }
-            setError(null);
-            add.mutate(
-              { url: value, spaceId },
-              {
-                onSuccess: (res) => {
-                  toast.success(`Saved "${res.title}". We're reading it now.`);
-                  onOpenChange(false);
-                },
-                onError: (err) => setError(err.message),
+      <form
+        className="contents"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const value = url.trim();
+          if (!/^https?:\/\/\S+\.\S+/.test(value)) {
+            setError("Enter a full web address, like https://example.com/page.");
+            return;
+          }
+          setError(null);
+          add.mutate(
+            { url: value, spaceId },
+            {
+              onSuccess: (res) => {
+                toast.success(`Saved "${res.title}". We're reading it now.`);
+                onOpenChange(false);
               },
-            );
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Add a web link</DialogTitle>
-            <DialogDescription>
-              We save a copy of the page's text, so answers keep working even if the page changes.
-              Pages behind a sign-in can't be saved.
-            </DialogDescription>
-          </DialogHeader>
-          <Field className="my-5" data-invalid={error ? true : undefined}>
+              onError: (err) => setError(err.message),
+            },
+          );
+        }}
+      >
+        <ModalHeader
+          icon={<GlobeIcon weight="duotone" className="size-5" />}
+          title="Save a web page"
+          description="We keep a copy of the page's text, so answers keep working even if the page changes. Pages behind a sign-in can't be saved."
+        />
+        <ModalBody className="py-3">
+          <Field data-invalid={error ? true : undefined}>
             <FieldLabel htmlFor="link-url">Page address</FieldLabel>
             <InputGroup>
               <InputGroupAddon>
@@ -94,22 +87,22 @@ export function AddLinkDialog({
               <FieldDescription>Web pages, PDFs and text files, up to 10 MB.</FieldDescription>
             )}
           </Field>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={add.isPending}
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={add.isPending || !url.trim()}>
-              {add.isPending ? <Spinner /> : null}
-              {add.isPending ? "Saving" : "Save page"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </ModalBody>
+        <ModalFooter className="pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={add.isPending}
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={add.isPending || !url.trim()}>
+            {add.isPending ? <Spinner /> : null}
+            {add.isPending ? "Saving" : "Save page"}
+          </Button>
+        </ModalFooter>
+      </form>
+    </Modal>
   );
 }
