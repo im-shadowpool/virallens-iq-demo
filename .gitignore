@@ -32,7 +32,14 @@ test-results/
 playwright-report/
 
 # Claude Code local settings
-.claude/settings.local.json
+.claude/
 
 # The interview brief stays local (not ours to publish)
 /ViralLens_Take-Home__Chat_With_Your_Documents.pdf
+
+# Project docs kept on this machine only
+docs/demo/
+docs/learn/
+docs/plan/
+docs/product/
+docs/runbooks/

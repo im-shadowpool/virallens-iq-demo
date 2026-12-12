@@ -1,6 +1,6 @@
 # ViralLens IQ: rules for AI agents
 
-Chat-with-your-documents (RAG) app. Users sign up, upload documents, ask questions, and get answers with citations they can check. Read `docs/plan/IMPLEMENTATION_PLAN.md` for the current phase and `docs/engineering/ENGINEERING_NOTES.md` before changing architecture.
+Chat-with-your-documents (RAG) app. Users sign up, upload documents, ask questions, and get answers with citations they can check. Read `docs/engineering/ENGINEERING_NOTES.md` before changing architecture, and `docs/plan/IMPLEMENTATION_PLAN.md` (kept locally, not in git) for the current phase.
 
 ## Layout
 
