@@ -34,7 +34,7 @@ export function createApp() {
     pinoHttp({
       logger,
       // Health checks every few seconds would drown the log.
-      autoLogging: { ignore: (req) => req.url === "/health" },
+      autoLogging: { ignore: (req) => req.url === "/ping" },
       // Method, path and status only: no headers (cookies), no query strings (tokens).
       serializers: {
         req: (req: { id: unknown; method: string; url: string }) => ({

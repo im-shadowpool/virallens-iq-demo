@@ -16,7 +16,7 @@ services:
     # NODE_ENV is set here, not under envVars: during the build it would make pnpm skip the
     # dev dependencies the build needs (tsup, tsx).
     startCommand: NODE_ENV=production node apps/api/dist/index.js
-    healthCheckPath: /health
+    healthCheckPath: /ping # not /health: that one queries Neon and would keep it awake
     envVars:
       - key: NODE_VERSION
         value: "24"
