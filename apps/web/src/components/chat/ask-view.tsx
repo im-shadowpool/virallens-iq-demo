@@ -1,7 +1,13 @@
 "use client";
 
 import { FilesIcon, FolderSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import type { AnswerMode, ConversationScope, LanguageCode, MessageView } from "@viq/shared";
+import {
+  type AnswerMode,
+  type ConversationScope,
+  type LanguageCode,
+  type MessageView,
+  tidyParagraphs,
+} from "@viq/shared";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -12,7 +18,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSettings, useUpdateSettings } from "@/hooks/use-account";
 import { useAnswerMode } from "@/hooks/use-answer-mode";
-import { useAsk, useConversation, useConversations } from "@/hooks/use-chat";
+import { useAsk, useConversation, useConversations, useSearchWeb } from "@/hooks/use-chat";
 import { useDocuments } from "@/hooks/use-documents";
 import { useSpace } from "@/hooks/use-spaces";
 import { PAGE_WIDTH } from "@/lib/layout";
@@ -20,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { LanguagePicker, ModePicker } from "./answer-options";
 import { Composer, type ComposerHandle } from "./composer";
 import { AssistantMessage, FollowUps, UserMessage } from "./message";
+import { RichText } from "./rich-text";
 import { ScopePicker, scopeLabel } from "./scope-picker";
 import { SourcePanel } from "./source-panel";
 import { Starter, SuggestionChips, useStarterSuggestions } from "./starter";
@@ -71,6 +78,7 @@ export function AskView() {
   const composer = useRef<ComposerHandle>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const lastQuestion = useRef<HTMLDivElement>(null);
+  const pendingBubble = useRef<HTMLDivElement>(null);
   const autoAsked = useRef(false);
   /** Where the box was when the question was sent, for the rise animation. Used once. */
   const [launch, setLaunch] = useState<DOMRect | null>(null);
@@ -91,7 +99,8 @@ export function AskView() {
   const convo = useConversation(conversationId);
   const spaceId = convo.data?.spaceId ?? (conversationId ? null : urlSpace);
   const space = useSpace(spaceId);
-  const { ask, pending, failure, clearFailure } = useAsk();
+  const { ask, pending, failure, streamed, clearFailure } = useAsk();
+  const searchWeb = useSearchWeb(conversationId);
   const settings = useSettings();
   const saveSettings = useUpdateSettings();
   const [mode, setMode] = useAnswerMode();
@@ -170,6 +179,15 @@ export function AskView() {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [pendingQuestion]);
+  // Once the answer starts arriving, lift the question to the top so the answer reads down from it.
+  const drafting = Boolean(pending?.draft);
+  useEffect(() => {
+    if (drafting)
+      pendingBubble.current?.scrollIntoView({
+        block: "start",
+        behavior: reduce() ? "auto" : "smooth",
+      });
+  }, [drafting]);
   const answered = messages.length;
   // biome-ignore lint/correctness/useExhaustiveDependencies: run when a turn is added
   useEffect(() => {
@@ -324,6 +342,22 @@ export function AskView() {
                           key={m.id}
                           message={m}
                           fresh={Boolean(known && !known.has(m.id))}
+                          streamed={streamed.has(m.id)}
+                          onSearchWeb={
+                            researchAvailable &&
+                            m.outcome === "abstained" &&
+                            m.mode === "documents" &&
+                            !pending
+                              ? () =>
+                                  searchWeb.mutate(
+                                    { messageId: m.id, language },
+                                    { onError: (e) => toast.error(e.message) },
+                                  )
+                              : undefined
+                          }
+                          searchingWeb={
+                            searchWeb.isPending && searchWeb.variables?.messageId === m.id
+                          }
                           active={activeKey}
                           onSelect={setSelection}
                           onRetry={
@@ -347,8 +381,23 @@ export function AskView() {
 
                 {pending ? (
                   <>
-                    <UserMessage content={pending.question} from={launch} />
-                    <LiveSteps stage={pending.stage} research={effectiveMode === "research"} />
+                    <div ref={pendingBubble} className="scroll-mt-16 md:scroll-mt-20">
+                      <UserMessage content={pending.question} from={launch} />
+                    </div>
+                    <div>
+                      <LiveSteps stage={pending.stage} research={effectiveMode === "research"} />
+                      {pending.draft ? (
+                        <div className="mt-2 leading-7">
+                          <RichText
+                            draft
+                            text={tidyParagraphs(pending.draft)}
+                            citations={[]}
+                            activeMarker={null}
+                            onCite={() => undefined}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
                   </>
                 ) : null}
 

@@ -12,6 +12,8 @@ type Props = {
   onCite: (c: CitationView) => void;
   /** Research text: [w1], [w2] become links to these sources. */
   webSources?: WebResearch["sources"];
+  /** Still being written: markers aren't checked yet, so they show as plain numbers. */
+  draft?: boolean;
 };
 
 const host = (url: string) => {
@@ -66,7 +68,14 @@ function inline(text: string, p: Props, key: string): ReactNode[] {
       const n = Number(token.slice(1, -1));
       const c = p.citations.find((x) => x.marker === n);
       out.push(
-        c ? (
+        p.draft ? (
+          <span
+            key={`${key}-d${i}`}
+            className="mx-0.5 inline-flex h-[1.3rem] min-w-[1.3rem] -translate-y-0.5 items-center justify-center rounded-full bg-muted px-1.5 align-middle text-sm leading-none font-medium text-subtle-foreground tabular-nums"
+          >
+            {n}
+          </span>
+        ) : c ? (
           <CitationChip
             key={`${key}-c${i}`}
             citation={c}
@@ -135,9 +144,33 @@ function Table({ lines, p, k }: { lines: string[]; p: Props; k: string }) {
   );
 }
 
+const BULLET = /^\s*[-*•]\s+/;
+const NUMBERED = /^\s*\d+[.)]\s+/;
+const kindOf = (l: string) => (BULLET.test(l) ? "ul" : NUMBERED.test(l) ? "ol" : "p");
+
+/** A block of lines: a lead-in sentence followed by list items becomes a paragraph and a list. */
 function Lines({ lines, p, k }: { lines: string[]; p: Props; k: string }) {
-  const bullets = lines.every((l) => /^\s*[-*•]\s+/.test(l));
-  const numbered = lines.every((l) => /^\s*\d+[.)]\s+/.test(l));
+  const runs: { kind: "ul" | "ol" | "p"; lines: string[] }[] = [];
+  for (const l of lines) {
+    const kind = kindOf(l);
+    const last = runs.at(-1);
+    if (last && last.kind === kind) last.lines.push(l);
+    else runs.push({ kind, lines: [l] });
+  }
+  if (runs.length > 1)
+    return (
+      <>
+        {runs.map((r, ri) => (
+          <Run key={ri} lines={r.lines} p={p} k={`${k}-r${ri}`} />
+        ))}
+      </>
+    );
+  return <Run lines={lines} p={p} k={k} />;
+}
+
+function Run({ lines, p, k }: { lines: string[]; p: Props; k: string }) {
+  const bullets = lines.every((l) => BULLET.test(l));
+  const numbered = lines.every((l) => NUMBERED.test(l));
   if (bullets || numbered) {
     const Tag = numbered ? "ol" : "ul";
     return (
@@ -167,8 +200,11 @@ function Lines({ lines, p, k }: { lines: string[]; p: Props; k: string }) {
  * citations. A table may follow a sentence on the next line; runs of table lines are split out.
  */
 export function RichText(props: Props) {
+  let text = props.text;
+  // While writing, a table row that isn't finished yet would flash up as plain text: hold it back.
+  if (props.draft) text = text.replace(/\n\s*\|[^\n]*$/, "");
   const parts: { table: boolean; lines: string[] }[] = [];
-  for (const block of props.text.split(/\n{2,}/)) {
+  for (const block of text.split(/\n{2,}/)) {
     for (const line of block.split("\n")) {
       if (!line.trim()) continue;
       const table = isTableLine(line);
@@ -180,7 +216,7 @@ export function RichText(props: Props) {
     parts.push({ table: false, lines: [] });
   }
   return (
-    <div dir="auto" className="space-y-3 leading-relaxed">
+    <div dir="auto" className="space-y-4 leading-relaxed">
       {parts
         .filter((part) => part.lines.length)
         .map((part, i) =>

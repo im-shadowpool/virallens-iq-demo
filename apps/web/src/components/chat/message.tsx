@@ -8,6 +8,7 @@ import {
   CheckIcon,
   CopyIcon,
   FileTextIcon,
+  GlobeHemisphereWestIcon,
   MagnifyingGlassIcon,
   SpeakerHighIcon,
   StopIcon,
@@ -20,6 +21,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
+import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { VisualBlock } from "@/components/visuals/visual-block";
 import { useReadAloud } from "@/hooks/use-read-aloud";
@@ -264,10 +266,18 @@ export function AssistantMessage({
   onRetry,
   followUps,
   fresh = false,
+  streamed = false,
+  onSearchWeb,
+  searchingWeb = false,
 }: {
   message: MessageView;
   /** Just arrived: the parts fade in from a soft blur, one after another. */
   fresh?: boolean;
+  /** Its text was already on screen while it was written, so the text doesn't fade in again. */
+  streamed?: boolean;
+  /** Not in the documents: offer to look on the web (only when web search is available). */
+  onSearchWeb?: () => void;
+  searchingWeb?: boolean;
   active: string | null;
   onSelect: (s: SourceSelection) => void;
   onRetry?: () => void;
@@ -340,7 +350,32 @@ export function AssistantMessage({
             ) : null}
           </div>
         </div>
-        {message.research ? <ResearchBlock research={message.research} /> : null}
+        {message.research ? (
+          <ResearchBlock research={message.research} />
+        ) : onSearchWeb ? (
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-dashed bg-muted/30 p-4">
+            <GlobeHemisphereWestIcon weight="duotone" className="size-5 shrink-0 text-primary" />
+            <div className="min-w-[12rem] flex-1">
+              <p className="font-medium">Search outside your documents?</p>
+              <p className="text-muted-foreground">
+                I can look this up on the web. Web results are shown separately and aren't checked
+                against your files.
+              </p>
+            </div>
+            <Button variant="outline" onClick={onSearchWeb} disabled={searchingWeb}>
+              {searchingWeb ? (
+                <>
+                  <Spinner />
+                  Searching the web
+                </>
+              ) : (
+                <>
+                  <GlobeHemisphereWestIcon /> Search the web
+                </>
+              )}
+            </Button>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -364,7 +399,7 @@ export function AssistantMessage({
           <DoneSteps steps={message.steps} outcome="answered" />
         </div>
       ) : null}
-      <div className="leading-7" {...enter(1)}>
+      <div className="leading-7" {...(streamed ? {} : enter(1))}>
         <RichText
           text={message.content}
           citations={message.citations}

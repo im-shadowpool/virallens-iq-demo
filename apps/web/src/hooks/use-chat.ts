@@ -129,7 +129,8 @@ export function useDeleteConversation() {
   });
 }
 
-export type Pending = { question: string; stage: ChatStage | null };
+/** A question on its way: the live stage, and the answer text so far once it is being written. */
+export type Pending = { question: string; stage: ChatStage | null; draft: string };
 
 /**
  * Sends a question (creating the conversation first if needed), tracks the live stage,
@@ -139,6 +140,8 @@ export function useAsk() {
   const qc = useQueryClient();
   const [pending, setPending] = useState<Pending | null>(null);
   const [failure, setFailure] = useState<{ question: string; message: string } | null>(null);
+  /** Answers whose text was shown while it was written, so it shouldn't fade in again. */
+  const [streamed, setStreamed] = useState<ReadonlySet<string>>(() => new Set());
   const busy = useRef(false);
 
   const ask = useCallback(
@@ -155,7 +158,7 @@ export function useAsk() {
       if (busy.current) return;
       busy.current = true;
       setFailure(null);
-      setPending({ question: opts.question, stage: null });
+      setPending({ question: opts.question, stage: null, draft: "" });
       try {
         let id = opts.conversationId;
         if (!id) {
@@ -171,14 +174,35 @@ export function useAsk() {
         }
         const convoId = id;
         let finished = false;
+        let drafted = false;
         await streamQuestion(
           convoId,
           opts.question,
           (event) => {
             if (event.type === "status")
-              setPending({ question: opts.question, stage: event.stage });
+              setPending((p) => ({
+                question: opts.question,
+                draft: p?.draft ?? "",
+                stage: event.stage,
+              }));
+            if (event.type === "draft") {
+              drafted = true;
+              setPending((p) => ({
+                question: opts.question,
+                stage: p?.stage ?? "writing",
+                draft: (p?.draft ?? "") + event.delta,
+              }));
+            }
+            if (event.type === "draft_discarded") {
+              drafted = false;
+              setPending((p) => (p ? { ...p, draft: "" } : p));
+            }
             if (event.type === "done") {
               finished = true;
+              if (drafted && event.message.outcome === "answered") {
+                const id = event.message.id;
+                setStreamed((s) => new Set(s).add(id));
+              }
               const userMsg: MessageView = {
                 id: event.userMessageId,
                 role: "user",
@@ -230,5 +254,28 @@ export function useAsk() {
     [qc],
   );
 
-  return { ask, pending, failure, clearFailure: () => setFailure(null) };
+  return { ask, pending, failure, streamed, clearFailure: () => setFailure(null) };
+}
+
+/**
+ * "Search the web instead" under an answer the documents couldn't give. The web part is added
+ * to that same message.
+ */
+export function useSearchWeb(conversationId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ messageId, language }: { messageId: string; language?: LanguageCode }) =>
+      api<MessageView>(`/api/chat/conversations/${conversationId}/messages/${messageId}/web`, {
+        method: "POST",
+        body: JSON.stringify(language ? { language } : {}),
+      }),
+    onSuccess: (updated) => {
+      if (!conversationId) return;
+      qc.setQueryData<ConversationDetail>(chatKeys.detail(conversationId), (old) =>
+        old
+          ? { ...old, messages: old.messages.map((m) => (m.id === updated.id ? updated : m)) }
+          : old,
+      );
+    },
+  });
 }

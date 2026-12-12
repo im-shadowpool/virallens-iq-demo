@@ -13,7 +13,7 @@ import { logger } from "../lib/logger";
 import { writeAnswer } from "../rag/answer";
 import { condenseQuestion } from "../rag/condense";
 import { type Graded, gradePassages } from "../rag/grade";
-import { researchWeb } from "../rag/research";
+import { researchWeb, webResearchAvailable } from "../rag/research";
 import { hybridSearch } from "../rag/retrieve";
 import * as repo from "../repositories/chat";
 import { getSettings } from "../repositories/settings";
@@ -41,6 +41,39 @@ export const ABSTAIN_TEXT = {
 } as const;
 
 type Emit = (event: ChatEvent) => void;
+
+/** How often draft text is sent while the answer is written: smooth, without one event per token. */
+const DRAFT_EVERY_MS = 60;
+
+/** Batches the answer's draft pieces into a few events a second. */
+function draftSender(emit: Emit) {
+  let buffer = "";
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let started = false;
+  const flush = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (!buffer) return;
+    emit({ type: "draft", delta: buffer });
+    buffer = "";
+  };
+  return {
+    push(delta: string) {
+      started = true;
+      buffer += delta;
+      timer ??= setTimeout(flush, DRAFT_EVERY_MS);
+    },
+    flush,
+    /** The check failed (or the turn errored): take the draft off the screen. */
+    discard() {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      buffer = "";
+      if (started) emit({ type: "draft_discarded" });
+      started = false;
+    },
+  };
+}
 
 export type AskOptions = { mode?: AnswerMode; language?: LanguageCode };
 
@@ -121,6 +154,7 @@ export async function ask(
     language,
   };
   let query = question;
+  const draft = draftSender(emit);
 
   const finish = async (
     outcome: "answered" | "abstained",
@@ -132,6 +166,8 @@ export async function ask(
       visual?: Awaited<ReturnType<typeof writeAnswer>>["visual"];
     } = {},
   ) => {
+    if (outcome === "answered") draft.flush();
+    else draft.discard();
     let research: WebResearch | null = null;
     if (mode === "research") {
       stage("researching");
@@ -249,7 +285,7 @@ export async function ask(
 
     stage("writing");
     t = Date.now();
-    const draft = await writeAnswer(query, context, {
+    const written = await writeAnswer(query, context, {
       ownerInstructions: setup.instructions,
       length: setup.settings.answerLength,
       rich: setup.settings.richAnswers,
@@ -258,35 +294,38 @@ export async function ask(
       history: setup.history,
       asked: question,
       relatedOnly,
+      onDraft: (delta) => draft.push(delta),
     });
+    draft.flush();
     lap("answer", t);
-    trace.status = draft.status;
-    trace.visual = draft.visual?.type ?? null;
+    trace.status = written.status;
+    trace.visual = written.visual?.type ?? null;
 
     stage("checking");
-    const verified = draft.citations.filter((c) => c.verified).length;
-    trace.citations = draft.citations.length;
+    const verified = written.citations.filter((c) => c.verified).length;
+    trace.citations = written.citations.length;
     trace.verified = verified;
-    trace.repointed = draft.citations.filter((c) => c.repointed).length;
-    trace.failures = draft.citations.flatMap((c) => (c.failure ? [c.failure] : []));
-    if (draft.status === "insufficient")
+    trace.repointed = written.citations.filter((c) => c.repointed).length;
+    trace.failures = written.citations.flatMap((c) => (c.failure ? [c.failure] : []));
+    if (written.status === "insufficient")
       return await finish(
         "abstained",
         // The writer's own sentence about what's missing reads better than a stock line.
-        draft.text.trim()
-          ? `${draft.text.trim()} The closest passages are below, in case it's phrased differently there.`
+        written.text.trim()
+          ? `${written.text.trim()} The closest passages are below, in case it's phrased differently there.`
           : ABSTAIN_TEXT.notFound,
         { closest },
       );
-    if (verified === 0 || verified / draft.citations.length < MIN_VERIFIED_SHARE)
+    if (verified === 0 || verified / written.citations.length < MIN_VERIFIED_SHARE)
       return await finish("abstained", ABSTAIN_TEXT.unverified, { closest });
 
-    await finish("answered", draft.text, {
-      citations: draft.citations,
-      followUps: draft.followUps,
-      visual: draft.visual,
+    await finish("answered", written.text, {
+      citations: written.citations,
+      followUps: written.followUps,
+      visual: written.visual,
     });
   } catch (error) {
+    draft.discard();
     const known = error instanceof HttpError;
     logger.error(
       // The err serializer (safeError) keeps the message and code but not document text.
@@ -307,4 +346,57 @@ export async function ask(
     ).catch(() => undefined);
     emit({ type: "error", message: msg, code: known ? error.code : ERROR_CODES.internal });
   }
+}
+
+/**
+ * "Search the web instead", offered when an answer wasn't in the documents. Researches that
+ * one question on the web and attaches the result to the same message, under its own "Beyond
+ * your documents" heading. The document answer (an abstention) is left exactly as it was.
+ * Only the standalone question goes to web search, never document text.
+ */
+export async function searchWebFor(
+  userId: string,
+  conversationId: string,
+  messageId: string,
+  options: { language?: LanguageCode } = {},
+): Promise<MessageView> {
+  const ctx = await withUser(userId, async (tx) => {
+    const found = await repo.messageWithQuestion(tx, userId, conversationId, messageId);
+    return found ? { ...found, settings: await getSettings(tx, userId) } : null;
+  });
+  if (!ctx) throw HttpError.notFound("Message");
+  if (ctx.outcome !== "abstained" || !ctx.question)
+    throw new HttpError(
+      409,
+      ERROR_CODES.conflict,
+      "Only a question your documents couldn't answer can be searched on the web.",
+    );
+  const view = () =>
+    withUser(userId, async (tx) => {
+      const [m] = await repo.listMessages(tx, userId, conversationId, [messageId]);
+      return m as MessageView;
+    });
+  if (ctx.hasResearch) return view();
+  if (!(await webResearchAvailable()))
+    throw new HttpError(
+      503,
+      ERROR_CODES.notConfigured,
+      "Web search isn't available right now. Please try again later.",
+    );
+
+  const started = Date.now();
+  const query = await condenseQuestion(ctx.question, ctx.history);
+  const research = await researchWeb(query, options.language ?? ctx.settings.language, false);
+  if (!research)
+    throw new HttpError(
+      404,
+      ERROR_CODES.notFound,
+      "The web search didn't find anything useful for this question.",
+    );
+  await withUser(userId, (tx) => repo.attachResearch(tx, userId, messageId, research));
+  logger.info(
+    { conversationId, ms: Date.now() - started, webSources: research.sources.length },
+    "web search added",
+  );
+  return view();
 }

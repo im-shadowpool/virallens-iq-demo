@@ -1,8 +1,16 @@
-import { type AnswerLength, type LanguageCode, languageName, type Visual } from "@viq/shared";
+import {
+  type AnswerLength,
+  isAskableFollowUp,
+  type LanguageCode,
+  languageName,
+  tidyParagraphs,
+  type Visual,
+} from "@viq/shared";
 import { z } from "zod";
 import { env } from "../lib/env";
 import type { Graded } from "./grade";
 import { fence, structured } from "./llm";
+import { readPartialAnswer } from "./partial-answer";
 import { type CheckedCitation, reconcileCitations } from "./verify";
 import { checkVisual, draftVisualSchema } from "./visual";
 
@@ -30,12 +38,15 @@ export type AnswerOptions = {
   asked?: string;
   /** None of the passages was judged to answer the question; they are only related. */
   relatedOnly?: boolean;
+  /** Called with each new piece of the answer text while it is written (a draft, unchecked). */
+  onDraft?: (delta: string) => void;
 };
 
 const LENGTH_RULES: Record<AnswerLength, string> = {
   concise:
     "Length: concise. The direct answer in one or two sentences; add a list or table only when the answer IS several items.",
-  balanced: "Length: balanced. The direct answer, then one to three sentences of useful context.",
+  balanced:
+    "Length: balanced. The direct answer, then one to three sentences of useful context. A list of the items asked for is part of the answer, not extra context.",
   detailed:
     "Length: detailed. The direct answer, then fuller context from the passages (conditions, exceptions, examples, what happens next) in short paragraphs or lists, up to about 250 words. Still only what the passages say.",
 };
@@ -73,9 +84,10 @@ Grounding:
   For tables, quote the row text as it appears.
 - Never use outside knowledge, never guess, never fill gaps with what is "usual".
 - If they answer only part, or don't answer it but hold closely related facts that would help,
-  set status "partial". Start by saying plainly what the documents don't say ("Your documents
-  don't say what happens if you fail the exam."), then give the related facts they do state, with
-  citations ("They do say you need 40% in each subject to pass.[1]"). Never fill the gap yourself.
+  set status "partial". Start with one short sentence, as its own paragraph, saying plainly what
+  the documents don't say ("Your documents don't say what happens if you fail the exam."), then
+  give the related facts they do state, with citations ("They do say you need 40% in each
+  subject to pass.[1]"). Never fill the gap yourself.
 - Only when the passages hold nothing that helps at all, set status "insufficient", write one
   sentence saying what is missing, and return no citations.
 - If passages disagree, say so and cite both.
@@ -87,13 +99,30 @@ Style (write like a helpful colleague who has read the documents):
 - Then one to three sentences of useful context from the passages: conditions, exceptions,
   deadlines, who it applies to, what happens next. Only context the passages actually give; if
   they give none, stop after the answer. No filler, no repeating the question.
-- Use a short list when there are several items or steps (or a table, when tables are allowed
-  below). Plain language, no legal jargon.
+- Plain language, no legal jargon.
 - Name the document when the passages come from more than one.
 - Keep exact figures, dates and names from the passages.
 
+Layout (people read this on a screen, so make it easy to scan):
+- Short paragraphs: two or three sentences at most, with a blank line ("\n\n") between them.
+  Never one long block of text.
+- When the answer names three or more things (subjects, categories, courses, steps, documents,
+  conditions, fees), write a list: one short lead-in sentence, a blank line, then one item per
+  line starting with "- " ("1. " for steps that happen in order), each item ending with its
+  citation marker. Never run several items together in one sentence with commas or semicolons.
+  Example: "The regulations group courses into these categories:[1]\n\n- **BS**: Basic Sciences,
+  such as Mathematics, Physics and Chemistry[1]\n- **ES**: Engineering Sciences[1]"
+- Bold (**like this**) only a list item's name or the one key figure of the answer.
+- No headings and no closing summary.
+
 Follow-up questions:
-- Add up to three short questions (under 12 words each) the user is likely to ask next.
+- Add up to three short questions (under 12 words each) the user is likely to ask you next.
+- Write them in the user's own voice, exactly as they would type them to you, because clicking
+  one sends it as their question: "What are the course codes for each category?", "How long is
+  the induction programme?". Never write offers or questions from you to them, such as "Do you
+  want the course codes too?", "Would you like...", "Shall I..." or "Should I list...".
+- Each must make sense on its own: name the subject ("the induction programme", "the B.Tech
+  regulations") rather than "it" or "this".
 - Each one must be answerable from the passages above: pick facts the passages state that your
   answer did not already cover. If the passages hold nothing more, return fewer or none.
   Never ask about something the passages don't mention.
@@ -146,10 +175,25 @@ const cleanFollowUps = (list: string[], question: string) => {
       .map((q) => q.replace(/\s+/g, " ").trim())
       // Allow the question marks of other scripts (e.g. Urdu, Devanagari danda is not one).
       .filter((q) => q.length > 3 && q.length <= FOLLOW_UP_CHARS && /[?？؟]$/.test(q))
+      .filter(isAskableFollowUp)
       .filter((q) => !seen.has(q.toLowerCase()) && seen.add(q.toLowerCase()))
       .slice(0, FOLLOW_UP_MAX)
   );
 };
+
+/**
+ * Turns the growing JSON reply into new pieces of answer text. Nothing is sent for an
+ * "insufficient" reply: that one-sentence note is shown as an abstention, not as an answer.
+ */
+function draftReader(onDraft: (delta: string) => void) {
+  let sent = 0;
+  return (soFar: string) => {
+    const { status, answer } = readPartialAnswer(soFar);
+    if (!status || status === "insufficient" || answer.length <= sent) return;
+    onDraft(answer.slice(sent));
+    sent = answer.length;
+  };
+}
 
 export async function writeAnswer(
   question: string,
@@ -193,6 +237,7 @@ export async function writeAnswer(
     }`,
     effort: "low",
     maxOutputTokens: options.length === "detailed" || options.rich !== false ? 6000 : 4000,
+    onText: options.onDraft ? draftReader(options.onDraft) : undefined,
   });
 
   if (out.status === "insufficient")
@@ -227,7 +272,7 @@ export async function writeAnswer(
         );
   return {
     status: out.status,
-    text: checked.text,
+    text: tidyParagraphs(checked.text),
     citations: checked.citations.map((c) => ({ ...c, source: passages[c.passage - 1] as Graded })),
     followUps: options.followUps === false ? [] : cleanFollowUps(out.followUps, question),
     visual,

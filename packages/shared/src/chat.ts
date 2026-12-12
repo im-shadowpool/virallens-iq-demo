@@ -32,6 +32,9 @@ export const askSchema = z.object({
 });
 export type AskInput = z.input<typeof askSchema>;
 
+/** "Search the web instead" on an answer that wasn't in the documents. */
+export const searchWebSchema = z.object({ language: languageSchema.optional() });
+
 /** Research mode: what the web said, kept apart from document answers. */
 export const webResearchSchema = z.object({
   /** Markdown-light text; [w1], [w2] point at sources. */
@@ -159,5 +162,12 @@ export type ChatStage = (typeof CHAT_STAGES)[number];
 /** Server-sent events while an answer is produced. */
 export type ChatEvent =
   | { type: "status"; stage: ChatStage; detail?: string }
+  /**
+   * The answer as the model writes it, a piece at a time. It is a draft: its quotes are checked
+   * afterwards, and the "done" message (checked) replaces it. If the check fails, the draft is
+   * withdrawn with "draft_discarded" and the turn ends as an abstention.
+   */
+  | { type: "draft"; delta: string }
+  | { type: "draft_discarded" }
   | { type: "done"; message: MessageView; userMessageId: string }
   | { type: "error"; message: string; code: string };

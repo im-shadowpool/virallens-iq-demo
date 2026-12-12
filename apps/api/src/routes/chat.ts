@@ -3,6 +3,7 @@ import {
   type ChatEvent,
   createConversationSchema,
   ERROR_CODES,
+  searchWebSchema,
   updateConversationSchema,
 } from "@viq/shared";
 import { Router } from "express";
@@ -13,7 +14,7 @@ import { HttpError } from "../lib/errors";
 import { currentUser, requireUser } from "../middleware/require-user";
 import * as repo from "../repositories/chat";
 import { getSpaceRow } from "../repositories/spaces";
-import { ask } from "../services/chat";
+import { ask, searchWebFor } from "../services/chat";
 
 const askLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
@@ -34,6 +35,7 @@ const askLimiter = rateLimit({
 const idParams = z.object({ id: z.uuid() });
 const listQuery = z.object({ archived: z.enum(["true", "false"]).optional() });
 const chunkParams = z.object({ chunkId: z.uuid() });
+const messageParams = z.object({ id: z.uuid(), messageId: z.uuid() });
 
 export const chatRouter = Router();
 chatRouter.use(requireUser);
@@ -133,6 +135,14 @@ chatRouter.post("/conversations/:id/messages", askLimiter, async (req, res) => {
     clearInterval(heartbeat);
     res.end();
   }
+});
+
+/** "Search the web instead" on an answer the documents couldn't give. Returns the updated message. */
+chatRouter.post("/conversations/:id/messages/:messageId/web", askLimiter, async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const { id, messageId } = messageParams.parse(req.params);
+  const { language } = searchWebSchema.parse(req.body ?? {});
+  res.json(await searchWebFor(userId, id, messageId, { language }));
 });
 
 chatRouter.get("/sources/:chunkId", async (req, res) => {

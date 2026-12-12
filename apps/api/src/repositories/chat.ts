@@ -1,14 +1,16 @@
-import type {
-  CitationView,
-  ConversationScope,
-  ConversationSummary,
-  MessageSteps,
-  MessageView,
-  SourcePassage,
-  SourceRef,
-  UpdateConversationInput,
+import {
+  type CitationView,
+  type ConversationScope,
+  type ConversationSummary,
+  isAskableFollowUp,
+  type MessageSteps,
+  type MessageView,
+  type SourcePassage,
+  type SourceRef,
+  type UpdateConversationInput,
+  type WebResearch,
 } from "@viq/shared";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import {
   chunk,
   citation,
@@ -197,6 +199,67 @@ export async function insertMessage(
   return row;
 }
 
+/**
+ * An assistant message, the question it replied to and the turns before that question (for
+ * resolving a follow-up). Null when the message isn't in this user's conversation.
+ */
+export async function messageWithQuestion(
+  tx: Tx,
+  userId: string,
+  conversationId: string,
+  messageId: string,
+) {
+  const [target] = await tx
+    .select({
+      role: message.role,
+      outcome: message.outcome,
+      research: message.research,
+      createdAt: message.createdAt,
+    })
+    .from(message)
+    .where(
+      and(
+        eq(message.id, messageId),
+        eq(message.conversationId, conversationId),
+        eq(message.userId, userId),
+      ),
+    );
+  if (target?.role !== "assistant") return null;
+  const before = await tx
+    .select({ role: message.role, content: message.content })
+    .from(message)
+    .where(
+      and(
+        eq(message.conversationId, conversationId),
+        eq(message.userId, userId),
+        lt(message.createdAt, target.createdAt),
+        or(isNull(message.outcome), ne(message.outcome, "error")),
+      ),
+    )
+    .orderBy(desc(message.createdAt))
+    .limit(5);
+  const [asked, ...earlier] = before;
+  return {
+    outcome: target.outcome,
+    hasResearch: target.research !== null,
+    question: asked?.role === "user" ? asked.content : null,
+    history: earlier.reverse(),
+  };
+}
+
+/** Adds the web part to an answer and marks it as a research answer. */
+export async function attachResearch(
+  tx: Tx,
+  userId: string,
+  messageId: string,
+  research: WebResearch,
+) {
+  await tx
+    .update(message)
+    .set({ research, mode: "research" })
+    .where(and(eq(message.id, messageId), eq(message.userId, userId)));
+}
+
 export async function insertCitations(
   tx: Tx,
   userId: string,
@@ -332,7 +395,8 @@ export async function listMessages(
       createdAt: m.createdAt.toISOString(),
       citations: byMessage.get(m.id) ?? [],
       closest: await sourceRefs(tx, userId, ids),
-      followUps: m.outcome === "answered" ? (m.followUps ?? []) : [],
+      // Older answers may hold offers ("Do you want...?") that can't be asked; hide those.
+      followUps: m.outcome === "answered" ? (m.followUps ?? []).filter(isAskableFollowUp) : [],
       steps: m.role === "assistant" && m.outcome !== "error" ? stepsFrom(m.trace) : null,
       visual: m.outcome === "answered" ? (m.visual ?? null) : null,
       research: m.role === "assistant" ? (m.research ?? null) : null,
