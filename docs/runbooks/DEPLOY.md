@@ -27,7 +27,7 @@ Render deploys from a Git repository. A private repository works; Render asks fo
 5. Service → **Settings** → **Custom Domains** → add `api.iq.devshadow.space`. In Cloudflare DNS for `devshadow.space`, add the record Render shows (a `CNAME` named `api.iq` pointing at `viralens-iq-api.onrender.com`), set to **DNS only** (grey cloud) so Render can issue the certificate.
 6. When Render shows the domain as verified, `https://api.iq.devshadow.space/health` should answer.
 
-If the build fails at `corepack enable`, change the first step of `buildCommand` to `npm install -g pnpm@12.29.0`.
+Don't add `corepack enable` to `buildCommand`: Render's `/usr/bin/pnpm` is read-only, so it fails with `EROFS`. The installed pnpm switches to the version in `package.json` by itself.
 
 ## 3. Google sign-in
 

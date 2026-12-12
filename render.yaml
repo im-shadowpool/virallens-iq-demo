@@ -7,8 +7,9 @@ services:
     plan: free
     region: singapore # same region as the Neon database (ap-southeast-1)
     branch: main
+    # Render ships pnpm, and it switches itself to the version in package.json. No
+    # `corepack enable` here: it tries to replace /usr/bin/pnpm, which is read-only.
     buildCommand: >-
-      corepack enable &&
       pnpm install --frozen-lockfile &&
       pnpm --filter @viq/api build &&
       pnpm --filter @viq/api prefetch-model &&
