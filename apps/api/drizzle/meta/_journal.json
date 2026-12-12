@@ -71,6 +71,13 @@
       "when": 1797024186042,
       "tag": "0009_document_starred",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797071998654,
+      "tag": "0010_warm_chameleon",
+      "breakpoints": true
     }
   ]
 }

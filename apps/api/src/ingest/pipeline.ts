@@ -23,6 +23,28 @@ async function setStatus(userId: string, versionId: string, status: VersionStatu
   );
 }
 
+/**
+ * Unfinished documents are re-queued when the API boots. A file that runs the server out of
+ * memory would otherwise be picked up again after every restart and keep the API down.
+ */
+export const MAX_ATTEMPTS = 3;
+
+export const GAVE_UP =
+  "The server couldn't finish reading this file after several tries. It may be too large. Try again, or upload a smaller file.";
+
+async function setVersion(
+  userId: string,
+  versionId: string,
+  values: Partial<typeof documentVersion.$inferInsert>,
+) {
+  await withUser(userId, (tx) =>
+    tx
+      .update(documentVersion)
+      .set(values)
+      .where(and(eq(documentVersion.id, versionId), eq(documentVersion.userId, userId))),
+  );
+}
+
 type Parsed = ParsedDocument & { ocrPages: number | null; notice: string | null };
 
 const NO_OCR =
@@ -98,6 +120,18 @@ export async function processVersion(
   });
   // Deleted while queued, or already done.
   if (!v || v.status === "ready") return;
+  if (v.attempts >= MAX_ATTEMPTS) {
+    logger.error({ versionId, attempts: v.attempts }, "gave up on document");
+    await setVersion(userId, versionId, {
+      status: "failed",
+      error: GAVE_UP,
+      progress: 0,
+      attempts: 0,
+    });
+    return;
+  }
+  // Counted before any work and cleared when the run ends, so only a dead server leaves it up.
+  await setVersion(userId, versionId, { attempts: v.attempts + 1 });
 
   try {
     await setStatus(userId, versionId, "parsing", 10);
@@ -169,12 +203,12 @@ export async function processVersion(
         ? error.message
         : "Something went wrong while reading this file.";
     logger.error({ versionId, err: error }, "document processing failed");
-    await withUser(userId, (tx) =>
-      tx
-        .update(documentVersion)
-        .set({ status: "failed", error: friendly, progress: 0 })
-        .where(and(eq(documentVersion.id, versionId), eq(documentVersion.userId, userId))),
-    );
+    await setVersion(userId, versionId, {
+      status: "failed",
+      error: friendly,
+      progress: 0,
+      attempts: 0,
+    });
   }
 }
 
@@ -217,6 +251,7 @@ async function promote(
       .set({
         status: "ready",
         progress: 100,
+        attempts: 0,
         readyAt: now,
         pageCount: parsed.pageCount,
         ocrPages: parsed.ocrPages,

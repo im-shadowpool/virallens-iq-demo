@@ -76,6 +76,8 @@ export const documentVersion = pgTable(
     status: versionStatus().notNull().default("queued"),
     /** 0–100 within the current stage, for the progress animation. */
     progress: integer().notNull().default(0),
+    /** Processing runs started and never finished, i.e. the server died during them. */
+    attempts: integer().notNull().default(0),
     error: text(),
     pageCount: integer(),
     /** Pages read with OCR (scans and photos have no text layer). */
