@@ -162,6 +162,20 @@ Goal: a landing page and app polish that make people stop scrolling.
 
 ---
 
+## Phase 9: Dashboard revamp
+
+**Status: built; typecheck, lint, tests (81) and the static build pass. Not yet clicked through in a browser.**
+
+1. **Shell**: no top header on desktop. The sidebar holds its own open/close toggle (Ctrl B), animated Phosphor icons, New chat and Library, a Spaces group, Pinned and Recents. Phones get a slim bar with the page name. The browser tab shows the page's name (the chat's title in a chat).
+2. **Chats**: each chat in the sidebar has a ⋯ menu: Pin, Rename, Archive (with Undo), Delete. Delete is no longer on the chat screen. `conversation.pinned_at` / `archived_at` (migration 0008) and `PATCH /api/chat/conversations/:id`; archived chats are listed in Settings › Data controls.
+3. **Library as a drive**: spaces are folders, files are cards with a paper preview. Search by name, filter by type, sort (newest, oldest, name, size). One "New" menu (space, upload, web page); drop files anywhere, drop onto a folder to upload into that space, drag a file onto a folder to add it. A space opens as a folder inside the library (`/app?space=`) with its files, instructions, suggested questions, chats and the notes of its documents. The separate Spaces and Notes pages are gone (old links forward).
+4. **Chat**: the question box stays docked at the bottom; the greeting and "Search in" sit in the middle and suggested questions just above the box. A sent question rises from the box into the thread; answers fade in. Lighter progress steps, animated expand and collapse, file icons in the document picker, a thin custom scrollbar on the language list. Voice input: no pulse; heard words stay grey until you keep (✓) or discard (✕) them.
+5. **Popups**: one reusable `Modal` (header with close, scrolling body, footer) for every dashboard dialog. Settings is a popup (General, Personalization, Storage, Data controls, Account); "Largest documents" was removed from Storage.
+6. **Review round**: files move between folders (dragged onto a space, or onto "Library" in the breadcrumb; `POST /api/documents/move`), and the top level shows only loose files while search looks everywhere. Favourites (`document.starred_at`, migration 0009) show at the top of the library and of each space. New-chat plus buttons on Recents and on each space in the sidebar. Spaces lose "Questions to start with"; they get New chat and New note. Documents show the four kinds of notes as one-click choices. Answers have read-aloud (the browser's own speech) and a Short / Balanced / Detailed picker by the question box. Follow-ups keep the conversation's subject, and when the documents don't answer, the reply says what's missing and gives the related cited facts they do hold (same verification gate). Settings follow ChatGPT's layout with dropdowns. Higher contrast in both themes; dark buttons are white on blue.
+7. **Richer answers**: the answer prompt now offers an infographic whenever cited passages hold figures, dates or steps (still checked against verified citations). Answers stay on `gpt-5.4-mini`: the OpenAI project has no access to `gpt-5.4` (403).
+
+---
+
 ## Accounts you'll need to create (free tiers)
 
 | Service                          | Used for                               | When                            |
