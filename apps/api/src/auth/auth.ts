@@ -85,6 +85,9 @@ function createAuth() {
     plugins: [haveIBeenPwned()],
     advanced: {
       cookiePrefix: "viq",
+      // Render sits behind Cloudflare, which sets cf-connecting-ip itself. Without it the rate
+      // limits above can't tell visitors apart and everyone shares one.
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] },
       useSecureCookies: isProduction,
       defaultCookieAttributes: { sameSite: "lax", httpOnly: true },
       // In production web (iq.devshadow.space) and API (api.iq.devshadow.space) share this cookie

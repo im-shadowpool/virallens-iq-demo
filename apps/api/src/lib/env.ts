@@ -59,7 +59,20 @@ const schema = z
     }
   });
 
-const parsed = schema.safeParse(process.env);
+/**
+ * Host dashboards keep the quotes a .env file uses (EMAIL_FROM="Name <a@b.c>"), which broke
+ * every email once. Strips one matching pair, and stray whitespace from pasting.
+ */
+export function unquote(value: string): string {
+  const trimmed = value.trim();
+  return /^(["'])[\s\S]*\1$/.test(trimmed) ? trimmed.slice(1, -1) : trimmed;
+}
+
+const parsed = schema.safeParse(
+  Object.fromEntries(
+    Object.entries(process.env).map(([key, value]) => [key, unquote(value ?? "")]),
+  ),
+);
 if (!parsed.success) {
   // Print only variable names, never values.
   console.error(`Invalid environment variables:\n${z.prettifyError(parsed.error)}`);
