@@ -70,7 +70,7 @@ pnpm --filter @viq/web run preview:static
 ## What to expect on free plans
 
 - **Cold starts.** Render's free service sleeps after about 15 minutes without requests. The first request then takes 30 to 60 seconds while it starts and loads the embedding model.
-- **Memory.** The API uses about 285 MB idle and about 300 MB while indexing (measured locally), inside the 512 MB limit. Very large PDFs are the risk; watch Render's memory graph.
+- **Memory and CPU.** 512 MB and 0.1 CPU. Passages are embedded one at a time, because groups of 16 ran out of memory here. Indexing is slow (a few minutes for a long PDF), so upload demo files ahead of time. A document that takes the server down three times is marked failed instead of being retried.
 - **Neon** sleeps after 5 idle minutes; the first query after that takes about a second. Render's health check uses `/ping`, which skips the database, so an idle API lets Neon sleep. Don't point an uptime monitor at `/health`: each call wakes Neon and uses its free compute hours.
 - **No keep-alive pinger.** This is a demo: open the app a couple of minutes before showing it.
 - **OpenAI** stops answering for the day once `AI_DAILY_TOKEN_BUDGET` tokens are used; users see a "try again later" message.
