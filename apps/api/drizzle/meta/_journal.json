@@ -57,6 +57,20 @@
       "when": 1797010856976,
       "tag": "0007_settings_notes_ocr",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797020719880,
+      "tag": "0008_conversation_pin_archive",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797024186042,
+      "tag": "0009_document_starred",
+      "breakpoints": true
     }
   ]
 }

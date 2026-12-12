@@ -30,6 +30,10 @@ export const conversation = pgTable(
     scope: jsonb().$type<ConversationScope>().notNull().default({ type: "all" }),
     /** Set when the chat belongs to a space: it searches the space's documents. */
     spaceId: uuid().references(() => space.id, { onDelete: "cascade" }),
+    /** Pinned chats sit at the top of the sidebar. */
+    pinnedAt: timestamp({ withTimezone: true }),
+    /** Archived chats leave the sidebar; Settings › Data lists them. */
+    archivedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()

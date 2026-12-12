@@ -45,6 +45,8 @@ export const document = pgTable(
     currentVersionId: uuid().references((): AnyPgColumn => documentVersion.id, {
       onDelete: "set null",
     }),
+    /** Set when the owner marks it as a favourite. */
+    starredAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()

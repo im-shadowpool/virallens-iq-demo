@@ -1,7 +1,8 @@
 import type { SpaceDetail, SpaceSummary } from "@viq/shared";
-import { and, count, desc, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { conversation, document, space, spaceDocument } from "../db/schema";
 import type { Tx } from "../db/with-user";
+import { toConversationSummary } from "./chat";
 
 type SpaceRow = typeof space.$inferSelect;
 
@@ -47,19 +48,19 @@ export async function getSpace(
   const chats = await tx
     .select()
     .from(conversation)
-    .where(and(eq(conversation.spaceId, spaceId), eq(conversation.userId, userId)))
+    .where(
+      and(
+        eq(conversation.spaceId, spaceId),
+        eq(conversation.userId, userId),
+        isNull(conversation.archivedAt),
+      ),
+    )
     .orderBy(desc(conversation.updatedAt))
     .limit(50);
   return {
     ...toSummary(row, docs.length),
     documentIds: docs.map((d) => d.id),
-    conversations: chats.map((c) => ({
-      id: c.id,
-      title: c.title,
-      scope: c.scope,
-      spaceId: c.spaceId,
-      updatedAt: c.updatedAt.toISOString(),
-    })),
+    conversations: chats.map(toConversationSummary),
   };
 }
 
@@ -134,6 +135,41 @@ export async function changeSpaceDocuments(
     .update(space)
     .set({ updatedAt: new Date() })
     .where(and(eq(space.id, spaceId), eq(space.userId, userId)));
+}
+
+/**
+ * Files documents in one space and takes them out of every other (a move, like a folder), or
+ * with `spaceId` null takes them out of all spaces. Ids that aren't this user's are ignored.
+ */
+export async function moveDocuments(
+  tx: Tx,
+  userId: string,
+  documentIds: string[],
+  spaceId: string | null,
+) {
+  const owned = await tx
+    .select({ id: document.id })
+    .from(document)
+    .where(and(eq(document.userId, userId), inArray(document.id, documentIds)));
+  const ids = owned.map((d) => d.id);
+  if (!ids.length) return;
+  const left = await tx
+    .delete(spaceDocument)
+    .where(
+      and(
+        eq(spaceDocument.userId, userId),
+        inArray(spaceDocument.documentId, ids),
+        ...(spaceId ? [ne(spaceDocument.spaceId, spaceId)] : []),
+      ),
+    )
+    .returning({ spaceId: spaceDocument.spaceId });
+  if (spaceId) await changeSpaceDocuments(tx, userId, spaceId, ids, []);
+  const touched = [...new Set(left.map((r) => r.spaceId))];
+  if (touched.length)
+    await tx
+      .update(space)
+      .set({ updatedAt: new Date() })
+      .where(and(eq(space.userId, userId), inArray(space.id, touched)));
 }
 
 export async function saveSuggestions(

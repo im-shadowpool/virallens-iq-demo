@@ -24,6 +24,8 @@ const CANDIDATES = 16;
 const MAX_CONTEXT = 6;
 /** A passage must at least partly answer the question (grade 2+) to be used. */
 const MIN_RELEVANCE = 2;
+/** When nothing answers it, up to this many same-topic passages let us say what IS there. */
+const MAX_RELATED = 4;
 /** Fewer than half the citations checking out means we don't trust the answer. */
 const MIN_VERIFIED_SHARE = 0.5;
 
@@ -33,7 +35,7 @@ export const ABSTAIN_TEXT = {
   scopeGone: "The documents this chat was about have been deleted, so there is nothing to search.",
   emptySpace: "This space has no documents yet. Add some to it and ask again.",
   notFound:
-    "I couldn't find an answer to this in your documents. The closest passages are below in case the answer is phrased differently there.",
+    "Your documents don't seem to cover this. The closest passages are below, in case it's phrased differently there.",
   unverified:
     "I found related passages, but I couldn't check an answer against them word for word, so I'm not giving one. The closest passages are below.",
 } as const;
@@ -234,8 +236,13 @@ export async function ask(
 
     const ranked = [...graded].sort((a, b) => b.relevance - a.relevance || b.score - a.score);
     const closest = ranked.slice(0, 3);
-    const context = ranked.filter((g) => g.relevance >= MIN_RELEVANCE).slice(0, MAX_CONTEXT);
+    let context = ranked.filter((g) => g.relevance >= MIN_RELEVANCE).slice(0, MAX_CONTEXT);
+    // Nothing answers it: hand over same-topic passages so the answer can say what is missing and
+    // what the documents do say. Those facts are cited and checked like any other answer.
+    const relatedOnly = context.length === 0;
+    if (relatedOnly) context = ranked.filter((g) => g.relevance === 1).slice(0, MAX_RELATED);
     trace.selected = context.length;
+    trace.relatedOnly = relatedOnly;
     // Which documents the writer saw: deleting one of them also wipes this answer's follow-ups.
     trace.contextDocumentIds = [...new Set(context.map((c) => c.documentId))];
     if (!context.length) return await finish("abstained", ABSTAIN_TEXT.notFound, { closest });
@@ -248,6 +255,9 @@ export async function ask(
       rich: setup.settings.richAnswers,
       followUps: setup.settings.followUps,
       language,
+      history: setup.history,
+      asked: question,
+      relatedOnly,
     });
     lap("answer", t);
     trace.status = draft.status;
@@ -260,7 +270,14 @@ export async function ask(
     trace.repointed = draft.citations.filter((c) => c.repointed).length;
     trace.failures = draft.citations.flatMap((c) => (c.failure ? [c.failure] : []));
     if (draft.status === "insufficient")
-      return await finish("abstained", ABSTAIN_TEXT.notFound, { closest });
+      return await finish(
+        "abstained",
+        // The writer's own sentence about what's missing reads better than a stock line.
+        draft.text.trim()
+          ? `${draft.text.trim()} The closest passages are below, in case it's phrased differently there.`
+          : ABSTAIN_TEXT.notFound,
+        { closest },
+      );
     if (verified === 0 || verified / draft.citations.length < MIN_VERIFIED_SHARE)
       return await finish("abstained", ABSTAIN_TEXT.unverified, { closest });
 
@@ -272,7 +289,8 @@ export async function ask(
   } catch (error) {
     const known = error instanceof HttpError;
     logger.error(
-      { conversationId, err: known ? error.code : (error as Error).name },
+      // The err serializer (safeError) keeps the message and code but not document text.
+      { conversationId, err: known ? error.code : error },
       "question failed",
     );
     const msg = known

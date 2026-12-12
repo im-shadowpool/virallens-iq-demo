@@ -1,4 +1,9 @@
-import type { DocumentDetail, DocumentSummary, VersionSummary } from "@viq/shared";
+import type {
+  DocumentDetail,
+  DocumentSummary,
+  UpdateDocumentInput,
+  VersionSummary,
+} from "@viq/shared";
 import { and, asc, count, desc, eq, inArray, max, sql } from "drizzle-orm";
 import { citation, document, documentVersion, message, space, spaceDocument } from "../db/schema";
 import type { Tx } from "../db/with-user";
@@ -28,7 +33,11 @@ export function toVersionSummary(v: VersionRow): VersionSummary {
   };
 }
 
-function toSummary(doc: DocumentRow, versions: VersionRow[]): DocumentSummary | null {
+function toSummary(
+  doc: DocumentRow,
+  versions: VersionRow[],
+  spaceIds: string[],
+): DocumentSummary | null {
   const sorted = [...versions].sort((a, b) => b.versionNo - a.versionNo);
   const latest = sorted[0];
   if (!latest) return null;
@@ -43,7 +52,20 @@ function toSummary(doc: DocumentRow, versions: VersionRow[]): DocumentSummary | 
     versionCount: versions.length,
     documentType: current?.brief?.documentType ?? null,
     sourceUrl: doc.sourceUrl,
+    starred: doc.starredAt !== null,
+    spaceIds,
   };
+}
+
+/** documentId -> the spaces it is filed in. */
+async function spacesByDocument(tx: Tx, userId: string, documentIds: string[]) {
+  const rows = await tx
+    .select({ documentId: spaceDocument.documentId, spaceId: spaceDocument.spaceId })
+    .from(spaceDocument)
+    .where(and(eq(spaceDocument.userId, userId), inArray(spaceDocument.documentId, documentIds)));
+  const map = new Map<string, string[]>();
+  for (const r of rows) map.set(r.documentId, [...(map.get(r.documentId) ?? []), r.spaceId]);
+  return map;
 }
 
 export async function listDocuments(tx: Tx, userId: string): Promise<DocumentSummary[]> {
@@ -65,11 +87,17 @@ export async function listDocuments(tx: Tx, userId: string): Promise<DocumentSum
         ),
       ),
     );
+  const filed = await spacesByDocument(
+    tx,
+    userId,
+    docs.map((d) => d.id),
+  );
   return docs
     .map((d) =>
       toSummary(
         d,
         versions.filter((v) => v.documentId === d.id),
+        filed.get(d.id) ?? [],
       ),
     )
     .filter((d): d is DocumentSummary => d !== null);
@@ -90,7 +118,8 @@ export async function getDocument(
     .from(documentVersion)
     .where(and(eq(documentVersion.documentId, id), eq(documentVersion.userId, userId)))
     .orderBy(desc(documentVersion.versionNo));
-  const summary = toSummary(doc, versions);
+  const filed = await spacesByDocument(tx, userId, [id]);
+  const summary = toSummary(doc, versions, filed.get(id) ?? []);
   if (!summary) return null;
   const current = versions.find((v) => v.id === doc.currentVersionId);
   return { ...summary, versions: versions.map(toVersionSummary), brief: current?.brief ?? null };
@@ -268,10 +297,20 @@ export async function deleteDocumentRows(tx: Tx, userId: string, documentId: str
   return deleted.length > 0;
 }
 
-export async function renameDocument(tx: Tx, userId: string, documentId: string, title: string) {
+export async function updateDocument(
+  tx: Tx,
+  userId: string,
+  documentId: string,
+  patch: UpdateDocumentInput,
+) {
   const rows = await tx
     .update(document)
-    .set({ title })
+    .set({
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.starred !== undefined ? { starredAt: patch.starred ? new Date() : null } : {}),
+      // Starring isn't an edit: keep the file's place in "newest first".
+      ...(patch.title === undefined ? { updatedAt: sql`${document.updatedAt}` } : {}),
+    })
     .where(and(eq(document.id, documentId), eq(document.userId, userId)))
     .returning({ id: document.id });
   return rows.length > 0;

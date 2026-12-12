@@ -6,10 +6,15 @@ export type Turn = { role: "user" | "assistant"; content: string };
 
 const schema = z.object({ query: z.string() });
 
-const INSTRUCTIONS = `Rewrite the user's latest message as one standalone search question, using the
-earlier turns only to resolve references like "it", "that clause" or "the second one".
-Do not answer it. Do not add facts. Keep names, numbers and terms exactly as written.
-If it is already standalone, return it unchanged.`;
+const INSTRUCTIONS = `Rewrite the user's latest message as one standalone search question that makes
+sense to someone who never saw the conversation.
+- Follow-ups often leave the subject out: "what if I fail?", "and for pets?", "how much is it?",
+  "what about the second one?". Carry the subject over from the earlier turns: the document,
+  exam, course, policy, person or item being discussed. Example: after "what is the pass
+  percentage for the exam?", "what if I fail?" becomes "What happens if a student fails the exam?".
+- Resolve references like "it", "that clause" or "the second one" the same way.
+- If the latest message starts a new topic, or is already standalone, return it unchanged.
+Do not answer it. Do not add facts. Keep names, numbers and terms exactly as written.`;
 
 const TRANSLATE = `
 The search index is in English. If the message is in another language (Hindi, Telugu, Tamil and so
@@ -31,7 +36,8 @@ export async function condenseQuestion(question: string, history: Turn[]): Promi
     .join("\n");
   try {
     const out = await structured({
-      model: env.OPENAI_FAST_MODEL,
+      // Spotting an implied subject needs more than the smallest model.
+      model: history.length ? env.OPENAI_CHAT_MODEL : env.OPENAI_FAST_MODEL,
       name: "standalone_question",
       schema,
       instructions: translate ? INSTRUCTIONS + TRANSLATE : INSTRUCTIONS,

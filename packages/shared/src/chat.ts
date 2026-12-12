@@ -106,9 +106,24 @@ export const conversationSummarySchema = z.object({
   title: z.string(),
   scope: conversationScopeSchema,
   spaceId: z.uuid().nullable(),
+  pinned: z.boolean(),
+  archived: z.boolean(),
   updatedAt: z.iso.datetime(),
 });
 export type ConversationSummary = z.infer<typeof conversationSummarySchema>;
+
+export const CONVERSATION_TITLE_MAX = 120;
+
+/** Sidebar ⋯ menu: rename, pin, archive. Archiving also unpins. */
+export const updateConversationSchema = z
+  .object({
+    title: z.string().trim().min(1).max(CONVERSATION_TITLE_MAX),
+    pinned: z.boolean(),
+    archived: z.boolean(),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Nothing to change");
+export type UpdateConversationInput = z.infer<typeof updateConversationSchema>;
 
 export const conversationDetailSchema = conversationSummarySchema.extend({
   messages: z.array(messageViewSchema),

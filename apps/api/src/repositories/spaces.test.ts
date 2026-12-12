@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "../db/client";
 import { document, user } from "../db/schema";
 import { withUser } from "../db/with-user";
 import { configured } from "../lib/env";
 import * as chat from "./chat";
-import { deleteDocumentRows } from "./documents";
+import { deleteDocumentRows, updateDocument } from "./documents";
 import * as spaces from "./spaces";
 
 /** Spaces are private, can only hold their owner's documents, and forget deleted documents. */
@@ -70,6 +70,41 @@ describe.skipIf(!configured.database)("spaces", () => {
     const detail = await withUser(owner, (tx) => spaces.getSpace(tx, owner, spaceId));
     expect(detail?.documentIds).toEqual([ownDoc]);
     expect(detail?.conversations.map((c) => c.id)).toEqual([conversationId]);
+  });
+
+  it("moving a document files it in one space only, and null takes it back out", async () => {
+    const second = await withUser(owner, (tx) =>
+      spaces.createSpace(tx, owner, { name: "Home", instructions: "" }),
+    );
+    const docsOf = (id: string) =>
+      withUser(owner, (tx) => spaces.getSpace(tx, owner, id)).then((d) => d?.documentIds);
+    await withUser(owner, (tx) => spaces.moveDocuments(tx, owner, [ownDoc], second.id));
+    expect(await docsOf(second.id)).toEqual([ownDoc]);
+    expect(await docsOf(spaceId)).toEqual([]);
+    // Someone else's ids and spaces are ignored.
+    await withUser(other, (tx) => spaces.moveDocuments(tx, other, [ownDoc], null));
+    expect(await docsOf(second.id)).toEqual([ownDoc]);
+    await withUser(owner, (tx) => spaces.moveDocuments(tx, owner, [ownDoc], null));
+    expect(await docsOf(second.id)).toEqual([]);
+    await withUser(owner, (tx) => spaces.moveDocuments(tx, owner, [ownDoc], spaceId));
+    await withUser(owner, (tx) => spaces.deleteSpace(tx, owner, second.id));
+  });
+
+  it("starring keeps the document's place and only works for its owner", async () => {
+    const row = () =>
+      withUser(owner, (tx) => tx.select().from(document).where(eq(document.id, ownDoc))).then(
+        (r) => r[0],
+      );
+    const before = await row();
+    expect(
+      await withUser(other, (tx) => updateDocument(tx, other, ownDoc, { starred: true })),
+    ).toBe(false);
+    expect(
+      await withUser(owner, (tx) => updateDocument(tx, owner, ownDoc, { starred: true })),
+    ).toBe(true);
+    const after = await row();
+    expect(after?.starredAt).not.toBeNull();
+    expect(after?.updatedAt.getTime()).toBe(before?.updatedAt.getTime());
   });
 
   it("deleting a document clears follow-ups and suggestions that could echo it", async () => {

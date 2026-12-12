@@ -1,4 +1,10 @@
-import { addLinkSchema, ERROR_CODES, renameDocumentSchema, UPLOAD_LIMITS } from "@viq/shared";
+import {
+  addLinkSchema,
+  ERROR_CODES,
+  moveDocumentsSchema,
+  UPLOAD_LIMITS,
+  updateDocumentSchema,
+} from "@viq/shared";
 import { type NextFunction, type Request, type Response, Router } from "express";
 import rateLimit from "express-rate-limit";
 import multer from "multer";
@@ -8,7 +14,7 @@ import { enqueueVersion } from "../jobs/runner";
 import { HttpError } from "../lib/errors";
 import { currentUser, requireUser } from "../middleware/require-user";
 import * as repo from "../repositories/documents";
-import { changeSpaceDocuments, getSpaceRow } from "../repositories/spaces";
+import { changeSpaceDocuments, getSpaceRow, moveDocuments } from "../repositories/spaces";
 import { addLink, deleteDocument, uploadDocuments, uploadNewVersion } from "../services/documents";
 import { signedDownloadUrl } from "../services/storage/r2";
 
@@ -122,6 +128,17 @@ documentsRouter.post("/links", linkLimiter, async (req, res) => {
   res.status(201).json(saved);
 });
 
+/** Move files into a space (out of any other), or back to the library with spaceId null. */
+documentsRouter.post("/move", async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const { documentIds, spaceId } = moveDocumentsSchema.parse(req.body);
+  await withUser(userId, async (tx) => {
+    if (spaceId && !(await getSpaceRow(tx, userId, spaceId))) throw HttpError.notFound("Space");
+    await moveDocuments(tx, userId, documentIds, spaceId);
+  });
+  res.status(204).end();
+});
+
 documentsRouter.get("/:id", async (req, res) => {
   const { id: userId } = currentUser(req);
   const { id } = idParams.parse(req.params);
@@ -133,8 +150,8 @@ documentsRouter.get("/:id", async (req, res) => {
 documentsRouter.patch("/:id", async (req, res) => {
   const { id: userId } = currentUser(req);
   const { id } = idParams.parse(req.params);
-  const { title } = renameDocumentSchema.parse(req.body);
-  const ok = await withUser(userId, (tx) => repo.renameDocument(tx, userId, id, title));
+  const patch = updateDocumentSchema.parse(req.body);
+  const ok = await withUser(userId, (tx) => repo.updateDocument(tx, userId, id, patch));
   if (!ok) throw HttpError.notFound("Document");
   res.status(204).end();
 });

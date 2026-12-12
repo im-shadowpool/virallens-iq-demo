@@ -95,6 +95,10 @@ export const documentSummarySchema = z.object({
   documentType: z.string().nullable(),
   /** Set for documents saved from a web link. */
   sourceUrl: z.string().nullable(),
+  /** Marked as a favourite. */
+  starred: z.boolean(),
+  /** The spaces (folders) it is filed in. Empty means it sits in the library itself. */
+  spaceIds: z.array(z.uuid()),
 });
 export type DocumentSummary = z.infer<typeof documentSummarySchema>;
 
@@ -113,3 +117,17 @@ export const uploadResultSchema = z.object({
 export type UploadResult = z.infer<typeof uploadResultSchema>;
 
 export const renameDocumentSchema = z.object({ title: z.string().trim().min(1).max(200) });
+
+/** Rename and/or star a document. */
+export const updateDocumentSchema = z
+  .object({ title: z.string().trim().min(1).max(200), starred: z.boolean() })
+  .partial()
+  .refine((v) => v.title !== undefined || v.starred !== undefined, "Nothing to change.");
+export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;
+
+/** Move documents into one space (out of any others), or back to the library with null. */
+export const moveDocumentsSchema = z.object({
+  documentIds: z.array(z.uuid()).min(1).max(50),
+  spaceId: z.uuid().nullable(),
+});
+export type MoveDocumentsInput = z.infer<typeof moveDocumentsSchema>;

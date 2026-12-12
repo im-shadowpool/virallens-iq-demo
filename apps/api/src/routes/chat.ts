@@ -1,4 +1,10 @@
-import { askSchema, type ChatEvent, createConversationSchema, ERROR_CODES } from "@viq/shared";
+import {
+  askSchema,
+  type ChatEvent,
+  createConversationSchema,
+  ERROR_CODES,
+  updateConversationSchema,
+} from "@viq/shared";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
@@ -26,6 +32,7 @@ const askLimiter = rateLimit({
 });
 
 const idParams = z.object({ id: z.uuid() });
+const listQuery = z.object({ archived: z.enum(["true", "false"]).optional() });
 const chunkParams = z.object({ chunkId: z.uuid() });
 
 export const chatRouter = Router();
@@ -33,7 +40,10 @@ chatRouter.use(requireUser);
 
 chatRouter.get("/conversations", async (req, res) => {
   const { id: userId } = currentUser(req);
-  res.json({ conversations: await withUser(userId, (tx) => repo.listConversations(tx, userId)) });
+  const archived = listQuery.parse(req.query).archived === "true";
+  res.json({
+    conversations: await withUser(userId, (tx) => repo.listConversations(tx, userId, { archived })),
+  });
 });
 
 /** Settings › Privacy › Delete all chats. Documents, spaces and notes stay. */
@@ -70,6 +80,16 @@ chatRouter.get("/conversations/:id", async (req, res) => {
   });
   if (!detail) throw HttpError.notFound("Conversation");
   res.json(detail);
+});
+
+/** Rename, pin or archive (the sidebar's ⋯ menu). */
+chatRouter.patch("/conversations/:id", async (req, res) => {
+  const { id: userId } = currentUser(req);
+  const { id } = idParams.parse(req.params);
+  const patch = updateConversationSchema.parse(req.body);
+  const updated = await withUser(userId, (tx) => repo.updateConversation(tx, userId, id, patch));
+  if (!updated) throw HttpError.notFound("Conversation");
+  res.json(updated);
 });
 
 chatRouter.delete("/conversations/:id", async (req, res) => {

@@ -6,8 +6,9 @@ import type {
   MessageView,
   SourcePassage,
   SourceRef,
+  UpdateConversationInput,
 } from "@viq/shared";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import {
   chunk,
   citation,
@@ -26,8 +27,12 @@ const toSummary = (c: ConversationRow): ConversationSummary => ({
   title: c.title,
   scope: c.scope,
   spaceId: c.spaceId,
+  pinned: c.pinnedAt !== null,
+  archived: c.archivedAt !== null,
   updatedAt: c.updatedAt.toISOString(),
 });
+
+export { toSummary as toConversationSummary };
 
 export async function createConversation(
   tx: Tx,
@@ -40,14 +45,46 @@ export async function createConversation(
   return toSummary(row);
 }
 
-export async function listConversations(tx: Tx, userId: string) {
+/** The sidebar list (not archived), or the archive. Pinned first, then most recent. */
+export async function listConversations(tx: Tx, userId: string, { archived = false } = {}) {
   const rows = await tx
     .select()
     .from(conversation)
-    .where(eq(conversation.userId, userId))
-    .orderBy(desc(conversation.updatedAt))
-    .limit(100);
+    .where(
+      and(
+        eq(conversation.userId, userId),
+        archived ? isNotNull(conversation.archivedAt) : isNull(conversation.archivedAt),
+      ),
+    )
+    .orderBy(sql`${conversation.pinnedAt} desc nulls last`, desc(conversation.updatedAt))
+    .limit(archived ? 200 : 100);
   return rows.map(toSummary);
+}
+
+/**
+ * Rename, pin or archive. Archiving unpins (an archived chat isn't in the sidebar to be pinned).
+ * Doesn't touch updatedAt, so pinning an old chat doesn't make it look recent.
+ */
+export async function updateConversation(
+  tx: Tx,
+  userId: string,
+  id: string,
+  patch: UpdateConversationInput,
+) {
+  const now = new Date();
+  const set: Partial<typeof conversation.$inferInsert> = {};
+  if (patch.title !== undefined) set.title = patch.title;
+  if (patch.pinned !== undefined) set.pinnedAt = patch.pinned ? now : null;
+  if (patch.archived !== undefined) {
+    set.archivedAt = patch.archived ? now : null;
+    if (patch.archived) set.pinnedAt = null;
+  }
+  const [row] = await tx
+    .update(conversation)
+    .set({ ...set, updatedAt: sql`${conversation.updatedAt}` })
+    .where(and(eq(conversation.id, id), eq(conversation.userId, userId)))
+    .returning();
+  return row ? toSummary(row) : null;
 }
 
 export async function getConversation(tx: Tx, userId: string, id: string) {

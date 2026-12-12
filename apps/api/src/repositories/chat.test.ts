@@ -134,3 +134,64 @@ describe.skipIf(!configured.database)("chat history after a document is deleted"
     });
   });
 });
+
+/** Sidebar ⋯ menu: pin, rename and archive stay inside the owner's account. */
+describe.skipIf(!configured.database)("pinning and archiving chats", () => {
+  const userId = `test_pin_${randomUUID()}`;
+  const other = `test_pin_other_${randomUUID()}`;
+  let older = "";
+  let newer = "";
+
+  beforeAll(async () => {
+    await getDb()
+      .insert(user)
+      .values([
+        { id: userId, name: "Pin test", email: `${userId}@test.local` },
+        { id: other, name: "Other", email: `${other}@test.local` },
+      ]);
+    await withUser(userId, async (tx) => {
+      older = (await chat.createConversation(tx, userId, { type: "all" })).id;
+      newer = (await chat.createConversation(tx, userId, { type: "all" })).id;
+    });
+  });
+
+  afterAll(async () => {
+    await getDb()
+      .delete(user)
+      .where(inArray(user.id, [userId, other]));
+    await closeDb();
+  });
+
+  it("puts a pinned chat first without making it look recent", async () => {
+    const before = await withUser(userId, (tx) => chat.getConversation(tx, userId, older));
+    const pinned = await withUser(userId, (tx) =>
+      chat.updateConversation(tx, userId, older, { pinned: true }),
+    );
+    expect(pinned?.pinned).toBe(true);
+    expect(pinned?.updatedAt).toBe(before?.updatedAt);
+    const list = await withUser(userId, (tx) => chat.listConversations(tx, userId));
+    expect(list.map((c) => c.id)).toEqual([older, newer]);
+  });
+
+  it("archiving hides the chat from the sidebar, unpins it and lists it in the archive", async () => {
+    const archived = await withUser(userId, (tx) =>
+      chat.updateConversation(tx, userId, older, { archived: true }),
+    );
+    expect(archived).toMatchObject({ archived: true, pinned: false });
+    const list = await withUser(userId, (tx) => chat.listConversations(tx, userId));
+    expect(list.map((c) => c.id)).toEqual([newer]);
+    const archive = await withUser(userId, (tx) =>
+      chat.listConversations(tx, userId, { archived: true }),
+    );
+    expect(archive.map((c) => c.id)).toEqual([older]);
+  });
+
+  it("another user can't rename, pin or archive it", async () => {
+    const res = await withUser(other, (tx) =>
+      chat.updateConversation(tx, other, newer, { title: "Mine now", pinned: true }),
+    );
+    expect(res).toBeNull();
+    const mine = await withUser(userId, (tx) => chat.getConversation(tx, userId, newer));
+    expect(mine).toMatchObject({ title: "New chat", pinned: false });
+  });
+});
