@@ -17,15 +17,24 @@ type Props = {
   className?: string;
 };
 
+/** One column per figure, so no empty cell shows the grey divider colour behind the grid. */
+const STAT_COLUMNS = [
+  "grid-cols-1",
+  "grid-cols-2",
+  "grid-cols-1 sm:grid-cols-3",
+  "grid-cols-2 sm:grid-cols-4",
+];
+
 function Stats({ visual, renderRef }: Props) {
+  const items = visual.items.slice(0, STAT_COLUMNS.length);
   return (
     <dl
       className={cn(
         "grid gap-px overflow-hidden rounded-xl bg-border",
-        visual.items.length >= 3 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2",
+        STAT_COLUMNS[items.length - 1],
       )}
     >
-      {visual.items.slice(0, 4).map((it) => (
+      {items.map((it) => (
         <div key={`${it.label}-${it.display}`} className="flex flex-col gap-1 bg-card p-4">
           <dt className="text-sm text-muted-foreground">{it.label}</dt>
           <dd className="text-2xl font-semibold tracking-tight break-words">{it.display}</dd>
