@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
+import { FormAlert } from "./auth-heading";
 
 const COOLDOWN = 60;
 
@@ -14,6 +15,8 @@ export function CheckEmail() {
   const email = useSearchParams().get("email") ?? "";
   const [wait, setWait] = useState(COOLDOWN);
   const [sending, setSending] = useState(false);
+  /** The resend result, shown on the page as well as in a toast. */
+  const [notice, setNotice] = useState<{ tone: "error" | "success"; text: string } | null>(null);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -23,16 +26,21 @@ export function CheckEmail() {
 
   async function resend() {
     setSending(true);
+    setNotice(null);
     const { error } = await authClient.sendVerificationEmail({
       email,
       callbackURL: `${window.location.origin}/app`,
     });
     setSending(false);
     if (error) {
-      toast.error(authErrorMessage(error.code, error.message));
+      const text = authErrorMessage(error.code, error.message);
+      toast.error(text);
+      setNotice({ tone: "error", text });
       return;
     }
-    toast.success("Sent. Check your inbox (and spam folder).");
+    const text = "Sent. Check your inbox (and spam folder).";
+    toast.success(text);
+    setNotice({ tone: "success", text });
     setWait(COOLDOWN);
   }
 
@@ -62,6 +70,11 @@ export function CheckEmail() {
           <Link href="/sign-in">Back to sign in</Link>
         </Button>
       </div>
+      {notice ? (
+        <div className="mt-6">
+          <FormAlert tone={notice.tone}>{notice.text}</FormAlert>
+        </div>
+      ) : null}
     </div>
   );
 }

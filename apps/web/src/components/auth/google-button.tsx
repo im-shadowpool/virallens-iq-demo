@@ -7,7 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { signIn } from "@/lib/auth-client";
 
-export function GoogleButton({ next = "/app" }: { next?: string }) {
+export function GoogleButton({
+  next = "/app",
+  onError,
+}: {
+  next?: string;
+  /** Also show the failure in the form, where it can't be missed. */
+  onError?: (message: string) => void;
+}) {
   const [pending, setPending] = useState(false);
   return (
     <Button
@@ -26,7 +33,9 @@ export function GoogleButton({ next = "/app" }: { next?: string }) {
         });
         if (error) {
           setPending(false);
-          toast.error("Google sign-in didn't start. Please try again.");
+          const message = "Google sign-in didn't start. Please try again.";
+          toast.error(message);
+          onError?.(message);
         }
       }}
     >

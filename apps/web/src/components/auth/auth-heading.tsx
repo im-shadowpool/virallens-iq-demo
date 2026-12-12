@@ -1,4 +1,4 @@
-import { WarningCircleIcon } from "@phosphor-icons/react/ssr";
+import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
 import type { ReactNode } from "react";
 
 export function AuthHeading({ title, children }: { title: string; children?: ReactNode }) {
@@ -22,14 +22,29 @@ export function OrDivider() {
   );
 }
 
-/** A form-level error, set like a correction slip on the page. */
-export function FormAlert({ children }: { children: ReactNode }) {
+/**
+ * A form-level message, set like a correction slip on the page. Anything we also announce with a
+ * toast shows here too, because a toast is easy to miss.
+ */
+export function FormAlert({
+  children,
+  tone = "error",
+}: {
+  children: ReactNode;
+  tone?: "error" | "success";
+}) {
+  const success = tone === "success";
+  const Icon = success ? CheckCircleIcon : WarningCircleIcon;
   return (
     <p
-      role="alert"
-      className="flex items-start gap-2.5 rounded-[10px] bg-destructive/8 px-3.5 py-3 text-destructive ring-1 ring-destructive/20"
+      role={success ? "status" : "alert"}
+      className={
+        success
+          ? "flex items-start gap-2.5 rounded-[10px] bg-success/8 px-3.5 py-3 text-success ring-1 ring-success/20"
+          : "flex items-start gap-2.5 rounded-[10px] bg-destructive/8 px-3.5 py-3 text-destructive ring-1 ring-destructive/20"
+      }
     >
-      <WarningCircleIcon weight="fill" className="mt-0.5 size-5 shrink-0" />
+      <Icon weight="fill" className="mt-0.5 size-5 shrink-0" />
       <span>{children}</span>
     </p>
   );

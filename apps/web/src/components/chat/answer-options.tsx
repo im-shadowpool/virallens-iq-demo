@@ -23,7 +23,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -142,18 +141,26 @@ export function LanguagePicker({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="scrollbar-thin max-h-[min(22rem,var(--radix-dropdown-menu-content-available-height))] w-64 overflow-y-auto"
+        collisionPadding={12}
+        className="scrollbar-thin max-h-(--radix-dropdown-menu-content-available-height) w-60 overflow-y-auto"
       >
         <DropdownMenuLabel className="text-sm font-normal text-muted-foreground">
           Answer in
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
         <DropdownMenuRadioGroup value={language} onValueChange={(v) => onChange(v as LanguageCode)}>
           {LANGUAGES.map((l) => (
-            <DropdownMenuRadioItem key={l.code} value={l.code} className="justify-between gap-3">
+            <DropdownMenuRadioItem
+              key={l.code}
+              value={l.code}
+              className={cn(
+                // No tick column: the chosen language is shown by its tinted, bold row.
+                "justify-between gap-3 py-1.5 pr-2.5 pl-2.5 [&>[data-slot=dropdown-menu-radio-item-indicator]]:hidden",
+                "data-[state=checked]:bg-primary-soft data-[state=checked]:font-medium data-[state=checked]:text-primary data-[state=checked]:focus:bg-primary-soft data-[state=checked]:focus:text-primary",
+              )}
+            >
               <span lang={l.code}>{l.native}</span>
               {l.code !== "en" ? (
-                <span className="text-sm text-muted-foreground">{l.name}</span>
+                <span className="text-sm font-normal text-muted-foreground">{l.name}</span>
               ) : null}
             </DropdownMenuRadioItem>
           ))}

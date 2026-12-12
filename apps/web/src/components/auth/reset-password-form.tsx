@@ -53,7 +53,7 @@ export function ResetPasswordForm() {
       return;
     }
     toast.success("Password updated. Sign in with your new password.");
-    router.replace("/sign-in");
+    router.replace("/sign-in?reset=done");
   }
 
   return (

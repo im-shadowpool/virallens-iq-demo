@@ -30,11 +30,11 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { openOriginal, useDocument, useRetryVersion } from "@/hooks/use-documents";
-import { PAGE_WIDTH } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import { DeleteDialog } from "./delete-dialog";
 import { DocIcon } from "./file-icon";
 import { formatBytes, formatDate } from "./format";
+import { LIBRARY_WIDTH } from "./library-parts";
 import { ProcessingStatus } from "./processing-status";
 import { StageTracker } from "./stage-tracker";
 import { UploadProgress } from "./upload-progress";
@@ -70,7 +70,7 @@ export function DocumentView() {
 
   if (id && isPending) {
     return (
-      <div className={cn(PAGE_WIDTH, "space-y-6 py-4 md:py-8")} aria-busy="true">
+      <div className={cn(LIBRARY_WIDTH, "space-y-6 py-6 md:py-10")} aria-busy="true">
         <Skeleton className="h-10 w-72" />
         <Skeleton className="h-48 w-full rounded-2xl" />
         <Skeleton className="h-64 w-full rounded-2xl" />
@@ -80,7 +80,7 @@ export function DocumentView() {
   if (error || !doc) {
     const missing = !id || (error && "status" in error && error.status === 404);
     return (
-      <div className={cn(PAGE_WIDTH, "py-4 md:py-8")}>
+      <div className={cn(LIBRARY_WIDTH, "py-6 md:py-10")}>
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -113,7 +113,7 @@ export function DocumentView() {
   const brief = doc.brief;
 
   return (
-    <div className={cn(PAGE_WIDTH, "space-y-6 py-4 rise md:py-8")}>
+    <div className={cn(LIBRARY_WIDTH, "space-y-6 py-6 rise md:py-10")}>
       {uploads.versionPicker}
       <Link
         href="/app"
@@ -124,8 +124,11 @@ export function DocumentView() {
 
       <div className="flex flex-wrap items-start gap-4">
         <DocIcon doc={doc} size="lg" />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-2xl font-semibold tracking-tight text-balance">{doc.title}</h2>
+        {/* Wide enough to read the title; when it isn't, the buttons move to the next line. */}
+        <div className="min-w-0 grow basis-72">
+          <h2 className="text-2xl font-semibold tracking-tight text-balance [overflow-wrap:anywhere]">
+            {doc.title}
+          </h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-muted-foreground">
             {doc.documentType ? <Badge variant="secondary">{doc.documentType}</Badge> : null}
             <span>
@@ -247,7 +250,11 @@ export function DocumentView() {
                   <div key={f.label} className="rounded-xl bg-muted/60 p-3.5">
                     <dt className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
                       {f.label}
-                      {f.page ? <span className="font-mono text-sm">p. {f.page}</span> : null}
+                      {f.page ? (
+                        <span className="shrink-0 font-mono text-sm whitespace-nowrap">
+                          p. {f.page}
+                        </span>
+                      ) : null}
                     </dt>
                     <dd className="mt-1 font-medium">{f.value}</dd>
                   </div>

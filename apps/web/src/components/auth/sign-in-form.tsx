@@ -24,6 +24,8 @@ export function SignInForm() {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const [formError, setFormError] = useState<string | null>(null);
+  // Arriving here after choosing a new password (also announced with a toast).
+  const passwordReset = params.get("reset") === "done";
 
   useEffect(() => {
     if (params.get("error") === "google") setFormError("Google sign-in was cancelled or failed.");
@@ -54,7 +56,12 @@ export function SignInForm() {
   return (
     <>
       <AuthHeading title="Welcome back">Sign in to ask your documents anything.</AuthHeading>
-      <GoogleButton next={next} />
+      {passwordReset ? (
+        <div className="mb-6">
+          <FormAlert tone="success">Password updated. Sign in with your new password.</FormAlert>
+        </div>
+      ) : null}
+      <GoogleButton next={next} onError={setFormError} />
       <OrDivider />
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <FieldGroup>

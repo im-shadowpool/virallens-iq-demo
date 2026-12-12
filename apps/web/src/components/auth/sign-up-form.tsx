@@ -41,7 +41,7 @@ export function SignUpForm() {
       <AuthHeading title="Create your account">
         Free while we're in preview. Your documents stay private to you.
       </AuthHeading>
-      <GoogleButton />
+      <GoogleButton onError={setFormError} />
       <OrDivider />
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <FieldGroup>
